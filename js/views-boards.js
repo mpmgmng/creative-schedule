@@ -1,11 +1,12 @@
 // MPMG MUSIC Creative Calendar v1 — js/views-boards.js
-import { $, ROLE_LABELS, TEAM_META, state } from './firebase-state.js?v=2.1';
+import { $, ROLE_LABELS, TEAM_META, state } from './firebase-state.js?v=3';
 import {
   canEditCreativeBoard,
   canManageCreativeTeam,
   copyTextToClipboard,
   esc,
   formatShortDate,
+  formatShortTimestamp,
   getCategoryTheme,
   getCreativeMembers,
   getDdayDiff,
@@ -14,23 +15,25 @@ import {
   getStatusMeta,
   getTodayKstStr,
   showToast,
-} from './utils.js?v=2.1';
+} from './utils.js?v=3';
 import {
   ensureRoadmapYearInitialized,
   saveCreativeConfigPatch,
   saveCreativeProject,
   saveCreativeRequest,
   saveCreativeTask,
+  CREATIVE_APPS_SCRIPT_TEMPLATE,
   commitParsedSheetImport,
   ensureCreativeTasksCoverDate,
   importRealDesignSheetData,
   parseCreativeSheetTsv,
-} from './data-sync.js?v=2.1';
+  runLiveCreativeSheetSync,
+} from './data-sync.js?v=3';
 import {
   getCreativeBriefingData,
   getEmailByStaffName,
   sendCreativeInAppNotif,
-} from './notifications.js?v=2.1';
+} from './notifications.js?v=3';
 import {
   closeModal,
   openModal,
@@ -38,7 +41,7 @@ import {
   openRequestModal,
   openTaskModal,
   showAppConfirm,
-} from './modals.js?v=2.1';
+} from './modals.js?v=3';
 
 // =========================================================
 // 탭 2: 내 작업 · 마감 관리
@@ -337,7 +340,7 @@ export function renderTeamSettingsTab() {
     : '<div class="grouped-empty-state">조건에 맞는 직원이 없습니다.</div>';
 }
 
-export function bindBoardsEvents() {
+export function bindBoardsEvents(switchTabFn) {
   // 내 작업 카드 클릭
   $('myTasksBody')?.addEventListener('click', (e) => {
     const card = e.target.closest('[data-open-task-card]');
@@ -484,7 +487,8 @@ export function bindBoardsEvents() {
       state.mobileSelectedDate = '2026-12-22';
       state.rangeMode = '1m';
       ensureCreativeTasksCoverDate('2026-12-14');
-      showToast(`시트 실제 데이터 이식 완료! (프로젝트 ${res.projects} · 작업 ${res.tasks} · 요청 ${res.requests})`);
+      showToast(`시트 데이터 이식 완료! (프로젝트 ${res.projects} · 작업 ${res.tasks} · 요청 ${res.requests})`);
+      if (switchTabFn) switchTabFn('timeline');
     } catch (err) {
       showToast(`이식 실패: ${err?.message || 'Firestore 규칙을 확인해 주세요.'}`, 'danger', 4500);
     } finally {
@@ -538,5 +542,44 @@ export function bindBoardsEvents() {
     await commitParsedSheetImport(parsedSheetCache);
     closeModal('sheetImportModal');
     showToast(`시트 데이터 ${parsedSheetCache.projects.length}개 프로젝트 · ${parsedSheetCache.tasks.length}건 작업이 이식되었습니다.`);
+  });
+
+  // 구글 시트 전체 탭 실시간 동기화 모달
+  $('btnOpenSheetSyncModal')?.addEventListener('click', () => {
+    $('ssWebAppUrl').value = state.creativeConfig?.sheetSyncUrl || '';
+    const lastMs = state.creativeConfig?.lastSyncedAtMs || 0;
+    $('ssLastSyncInfo').textContent = lastMs
+      ? `마지막 전체 동기화: ${formatShortTimestamp(lastMs)}`
+      : '아직 실시간 동기화 URL이 등록되지 않았습니다.';
+    openModal('sheetSyncModal');
+  });
+
+  $('btnCopyCreativeScript')?.addEventListener('click', async () => {
+    const ok = await copyTextToClipboard(CREATIVE_APPS_SCRIPT_TEMPLATE);
+    showToast(ok ? 'Apps Script 코드가 복사되었습니다. 시트의 확장 프로그램 → Apps Script에 붙여넣으세요.' : '복사에 실패했습니다.', ok ? 'default' : 'warn', 3500);
+  });
+
+  $('btnSaveSyncUrl')?.addEventListener('click', async () => {
+    const url = ($('ssWebAppUrl')?.value || '').trim();
+    await saveCreativeConfigPatch({ sheetSyncUrl: url });
+    showToast('시트 동기화 URL이 저장되었습니다.');
+  });
+
+  $('sheetSyncForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const url = ($('ssWebAppUrl')?.value || '').trim();
+    const btn = $('btnRunLiveSheetSync');
+    if (btn) btn.disabled = true;
+    try {
+      showToast('구글 시트 전체 탭을 불러오는 중입니다...');
+      const res = await runLiveCreativeSheetSync(url);
+      closeModal('sheetSyncModal');
+      showToast(`전체 ${res.tabs}개 탭 동기화 완료! (프로젝트 ${res.projects} · 작업 ${res.tasks} · 요청 ${res.requests})`, 'default', 4000);
+      if (switchTabFn) switchTabFn('timeline');
+    } catch (err) {
+      showToast(`동기화 실패: ${err?.message || 'URL 및 배포 권한(모든 사용자)을 확인해 주세요.'}`, 'danger', 4800);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
   });
 }

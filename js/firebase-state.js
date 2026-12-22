@@ -171,6 +171,8 @@ export const state = {
   creativeConfig: {
     members: {}, // { [emailLower]: { isDesign: bool, isVideo: bool, isCreativeLead: bool } }
     notice: '*공지사항* 업무 셀 클릭으로 즉시 추가 · 상태 배지 클릭으로 원클릭 전환',
+    sheetSyncUrl: '',
+    lastSyncedAtMs: 0,
   },
   projects: [],
   tasks: [],
@@ -183,6 +185,8 @@ export const state = {
   // UI View State
   activeTab: 'timeline',
   rangeMode: '2w', // '1w' | '2w' | '1m'
+  viewDensity: 'compact', // 'compact' | 'detail'
+  mobileViewMode: 'project', // 'project' | 'day'
   anchorDate: todayKstInit,
   mobileSelectedDate: todayKstInit,
   roadmapYear: Number(todayKstInit.slice(0, 4)) + (todayKstInit.slice(5, 7) === '12' ? 1 : 0),

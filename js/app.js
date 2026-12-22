@@ -14,7 +14,7 @@ import {
   signOut,
   state,
   updatePassword,
-} from './firebase-state.js?v=2.1';
+} from './firebase-state.js?v=3';
 import {
   applyThemeMode,
   canEditCreativeBoard,
@@ -32,29 +32,29 @@ import {
   scrollMainToTop,
   shiftDateStr,
   showToast,
-} from './utils.js?v=2.1';
+} from './utils.js?v=3';
 import {
   checkForAppUpdate,
   ensureCreativeTasksCoverDate,
   setRenderCallback,
   startRealtimeListeners,
   stopRealtimeListeners,
-} from './data-sync.js?v=2.1';
+} from './data-sync.js?v=3';
 import {
   initNotifications,
   renderNotifSurfaces,
   setNotifJumpTabCallback,
   startCreativeNotifListener,
   updateNotifBadgeUI,
-} from './notifications.js?v=2.1';
-import { bindTimelineEvents, renderTimelineTab } from './views-timeline.js?v=2.1';
+} from './notifications.js?v=3';
+import { bindTimelineEvents, hideHoverCard, renderTimelineTab } from './views-timeline.js?v=3';
 import {
   bindBoardsEvents,
   renderMyTasksTab,
   renderRequestsTab,
   renderRoadmapTab,
   renderTeamSettingsTab,
-} from './views-boards.js?v=2.1';
+} from './views-boards.js?v=3';
 import {
   bindModalEvents,
   closeModal,
@@ -63,7 +63,7 @@ import {
   openRequestModal,
   openTaskModal,
   showAppConfirm,
-} from './modals.js?v=2.1';
+} from './modals.js?v=3';
 
 // =========================================================
 // 앱 셸 & 탭 렌더링
@@ -322,6 +322,22 @@ document.querySelectorAll('[data-part-filter]').forEach((btn) => {
   });
 });
 
+document.querySelectorAll('[data-density]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    state.viewDensity = btn.dataset.density === 'detail' ? 'detail' : 'compact';
+    state.inlineCellKey = '';
+    state.inlineTaskId = '';
+    renderTimelineTab();
+  });
+});
+
+document.querySelectorAll('[data-mobile-view]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    state.mobileViewMode = btn.dataset.mobileView === 'day' ? 'day' : 'project';
+    renderTimelineTab();
+  });
+});
+
 $('chipMyOnly')?.addEventListener('click', () => { state.myOnly = !state.myOnly; renderTimelineTab(); });
 $('chipConfirmOnly')?.addEventListener('click', () => { state.confirmOnly = !state.confirmOnly; renderTimelineTab(); });
 $('chipDeadlineOnly')?.addEventListener('click', () => { state.deadlineOnly = !state.deadlineOnly; renderTimelineTab(); });
@@ -386,7 +402,7 @@ const onMainScroll = () => {
     el.classList.toggle('is-stuck', scrolled);
   });
 };
-getMainScrollEl()?.addEventListener('scroll', onMainScroll, { passive: true });
+getMainScrollEl()?.addEventListener('scroll', () => { onMainScroll(); hideHoverCard(); }, { passive: true });
 $('impersonateChips')?.addEventListener('wheel', (e) => {
   if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
     e.currentTarget.scrollLeft += e.deltaY;
@@ -432,7 +448,7 @@ document.querySelectorAll('[data-theme-mode-opt]').forEach((btn) => {
 setRenderCallback(renderAll);
 setNotifJumpTabCallback(switchTab);
 bindTimelineEvents(switchTab);
-bindBoardsEvents();
+bindBoardsEvents(switchTab);
 bindModalEvents();
 initNotifications();
 checkForAppUpdate(true);

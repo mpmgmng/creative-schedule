@@ -15,15 +15,15 @@ import {
   updateDoc,
   where,
   writeBatch,
-} from './firebase-state.js?v=2.1';
+} from './firebase-state.js?v=3';
 import {
   getCreativeMembers,
   getEffectiveUser,
   getTodayKstStr,
   shiftDateStr,
   showToast,
-} from './utils.js?v=2.1';
-import { startCreativeNotifListener, stopCreativeNotifListener } from './notifications.js?v=2.1';
+} from './utils.js?v=3';
+import { startCreativeNotifListener, stopCreativeNotifListener } from './notifications.js?v=3';
 
 let renderCallback = null;
 let renderFrame = 0;
@@ -78,8 +78,8 @@ export async function checkForAppUpdate(force = false) {
 }
 
 export function subscribeCreativeTasksWindow(centerDate) {
-  const startStr = shiftDateStr(centerDate, -60);
-  const endStr = shiftDateStr(centerDate, 100);
+  const startStr = shiftDateStr(centerDate, -100);
+  const endStr = shiftDateStr(centerDate, 160);
   if (
     state.taskUnsub &&
     state.subscribedRange.start &&
@@ -139,6 +139,8 @@ export function startRealtimeListeners() {
     state.creativeConfig = {
       members: data.members && typeof data.members === 'object' ? data.members : {},
       notice: data.notice || '*공지사항* 업무 셀 클릭으로 즉시 추가 · 상태 배지 클릭으로 원클릭 전환',
+      sheetSyncUrl: data.sheetSyncUrl || '',
+      lastSyncedAtMs: Number(data.lastSyncedAtMs || 0),
     };
     scheduleRender();
   });
@@ -743,4 +745,331 @@ export async function commitParsedSheetImport(parsed) {
     writes.slice(i, i + 400).forEach((w) => batch.set(doc(db, w.col, w.id), w.data));
     await batch.commit();
   }
+}
+
+// =========================================================
+// [v3] 구글 시트 전체 탭 실시간 동기화용 Apps Script 템플릿 & Fetch 파서
+// =========================================================
+export const CREATIVE_APPS_SCRIPT_TEMPLATE = `// [MPMGMUSIC] 2027 Project Plan - Design 전체 탭 JSON 웹앱 (크리에이티브 캘린더 연동)
+function doGet(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheets = ss.getSheets();
+  var out = { ok: true, title: ss.getName(), syncedAtMs: Date.now(), calendarTabs: [], roadmapTabs: [] };
+
+  sheets.forEach(function(sh) {
+    var name = sh.getName();
+    var lastRow = sh.getLastRow();
+    var lastCol = sh.getLastColumn();
+    if (lastRow < 2 || lastCol < 2) return;
+
+    var values = sh.getRange(1, 1, lastRow, lastCol).getDisplayValues();
+    var merged = [];
+    sh.getRange(1, 1, lastRow, lastCol).getMergedRanges().forEach(function(mr) {
+      merged.push({
+        r1: mr.getRow() - 1,
+        r2: mr.getLastRow() - 1,
+        c1: mr.getColumn() - 1,
+        c2: mr.getLastColumn() - 1,
+        val: mr.getDisplayValue()
+      });
+    });
+
+    if (/주간캘린더|캘린더/i.test(name)) {
+      out.calendarTabs.push({ name: name, values: values, merged: merged });
+    } else if (/상반기|하반기|로드맵|202\\d/i.test(name)) {
+      out.roadmapTabs.push({ name: name, values: values });
+    }
+  });
+
+  return ContentService
+    .createTextOutput(JSON.stringify(out))
+    .setMimeType(ContentService.MimeType.JSON);
+}`;
+
+function expandMergedValues(values, merged) {
+  const grid = (values || []).map((r) => (r || []).slice());
+  for (const m of (merged || [])) {
+    const val = String(m.val || '').trim();
+    if (!val) continue;
+    for (let r = m.r1; r <= m.r2 && r < grid.length; r++) {
+      for (let c = m.c1; c <= m.c2 && c < grid[r].length; c++) {
+        if (!String(grid[r][c] || '').trim()) grid[r][c] = val;
+      }
+    }
+  }
+  return grid;
+}
+
+export async function runLiveCreativeSheetSync(webAppUrl) {
+  const url = String(webAppUrl || '').trim();
+  if (!/^https:\/\/script\.google\.com\//i.test(url)) {
+    throw new Error('올바른 Google Apps Script 웹앱 URL(https://script.google.com/...)을 입력해 주세요.');
+  }
+  const res = await fetch(`${url}${url.includes('?') ? '&' : '?'}_ts=${Date.now()}`, { cache: 'no-store' });
+  if (!res.ok) throw new Error(`시트 응답 오류 (HTTP ${res.status})`);
+  const payload = await res.json();
+  if (!payload || !payload.ok) throw new Error('시트 데이터 형식이 올바르지 않습니다.');
+
+  const now = Date.now();
+  const projectMap = new Map();
+  const tasksOut = [];
+  const teamEventsOut = { ...(state.teamEvents || {}) };
+  const leavesOut = { ...(state.leaves || {}) };
+  const requestsOut = [];
+  const roadmapByYearOut = { ...(state.roadmapByYear || {}) };
+
+  const leaveRe = /^(?:\*?\s*)?(?:연차|대체휴무|오전반차|오후반차|오전반반차|반차|휴가|병가|외근)/;
+
+  for (const tab of (payload.calendarTabs || [])) {
+    const mYm = String(tab.name || '').match(/(\d{2})(\d{2})/);
+    const grid = expandMergedValues(tab.values, tab.merged);
+
+    let tabYear = mYm ? 2000 + Number(mYm[1]) : 2026;
+    let tabMonth = mYm ? Number(mYm[2]) : 12;
+    for (let r = 0; r < Math.min(4, grid.length); r++) {
+      for (let c = 0; c < Math.min(4, grid[r].length); c++) {
+        const ymHit = String(grid[r][c] || '').match(/(20\d{2})[.\-/](\d{1,2})/);
+        if (ymHit) {
+          tabYear = Number(ymHit[1]);
+          tabMonth = Number(ymHit[2]);
+          break;
+        }
+      }
+    }
+
+    let dateRowIdx = -1;
+    const colMap = new Map();
+    for (let r = 0; r < Math.min(6, grid.length); r++) {
+      let numHits = 0;
+      for (let c = 0; c < grid[r].length; c++) {
+        const v = String(grid[r][c] || '').trim();
+        if (/^(?:[1-9]|[12]\d|3[01])$/.test(v)) numHits++;
+      }
+      if (numHits >= 5) {
+        dateRowIdx = r;
+        const dowRow = r > 0 ? grid[r - 1] : [];
+        let lastDate = '';
+        for (let c = 0; c < grid[r].length; c++) {
+          const cell = String(grid[r][c] || '').trim();
+          const hdr = String(dowRow[c] || '').trim();
+          if (hdr === '비고' || cell === '비고') {
+            if (lastDate) {
+              const d = new Date(`${lastDate}T00:00:00+09:00`);
+              const dow = d.getDay();
+              const wk = shiftDateStr(lastDate, dow === 0 ? -6 : 1 - dow);
+              colMap.set(c, { type: 'note', weekKey: wk });
+            }
+            continue;
+          }
+          const mSlash = cell.match(/^(\d{1,2})\/(\d{1,2})$/);
+          if (mSlash) {
+            const mm = Number(mSlash[1]);
+            const dd = Number(mSlash[2]);
+            let yy = tabYear;
+            if (tabMonth === 1 && mm === 12) yy = tabYear - 1;
+            else if (tabMonth === 12 && mm === 1) yy = tabYear + 1;
+            lastDate = `${yy}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+            colMap.set(c, { type: 'day', date: lastDate, isOverflow: mm !== tabMonth });
+          } else if (/^(?:[1-9]|[12]\d|3[01])$/.test(cell)) {
+            lastDate = `${tabYear}-${String(tabMonth).padStart(2, '0')}-${String(Number(cell)).padStart(2, '0')}`;
+            colMap.set(c, { type: 'day', date: lastDate, isOverflow: false });
+          }
+        }
+        break;
+      }
+    }
+    if (dateRowIdx === -1 || colMap.size === 0) continue;
+
+    for (let r = 0; r < dateRowIdx; r++) {
+      if (grid[r].some((v) => String(v || '').includes('팀일정'))) {
+        for (const [ci, meta] of colMap.entries()) {
+          if (meta.type !== 'day' || meta.isOverflow) continue;
+          const ev = String(grid[r][ci] || '').trim();
+          if (ev) teamEventsOut[meta.date] = ev;
+        }
+      }
+    }
+
+    const firstDateCol = Math.min(...Array.from(colMap.keys()));
+    const catCol = Math.max(0, firstDateCol - 2);
+    const projCol = Math.max(1, firstDateCol - 1);
+
+    let currentAssignee = '';
+    let inRequestSection = false;
+
+    for (let r = dateRowIdx + 1; r < grid.length; r++) {
+      const row = grid[r];
+      const cVal = String(row[catCol] || '').trim();
+      const pVal = String(row[projCol] || '').trim();
+
+      if (/요청업무/.test(cVal) || /요청업무/.test(pVal)) {
+        inRequestSection = true;
+        continue;
+      }
+      if (inRequestSection) {
+        if (!cVal && !pVal) continue;
+        const mOwner = pVal.match(/[-–]\s*([가-힣]{2,4})\s*$/);
+        const reqAssignee = mOwner ? resolveStaffRealName(mOwner[1]) : '';
+        const cleanTitle = pVal.replace(/\n?\s*[-–]\s*[가-힣]{2,4}\s*$/, '').trim();
+        requestsOut.push({
+          id: `sync_req_${requestsOut.length + 1}`,
+          category: cVal || '기타',
+          part: 'design',
+          title: cleanTitle || cVal,
+          dueDate: '',
+          assignee: reqAssignee,
+          status: reqAssignee ? 'assigned' : 'open',
+          requesterName: '시트 동기화',
+          note: `${tab.name} 요청업무`,
+        });
+        continue;
+      }
+
+      if (!cVal && !pVal) continue;
+
+      const hasAnyData = Array.from(colMap.keys()).some((ci) => String(row[ci] || '').trim().length > 0);
+      if (cVal && !pVal && !hasAnyData && cVal.length <= 5 && !['기타', '회의일정', '팀운영'].includes(cVal)) {
+        currentAssignee = resolveStaffRealName(cVal);
+        continue;
+      }
+      if (!currentAssignee) continue;
+
+      const category = pVal ? cVal : (cVal || '기타');
+      const projTitle = pVal || cVal;
+      const pKey = `${currentAssignee}__${category}__${projTitle}`;
+      if (!projectMap.has(pKey)) {
+        const cleanId = `sync_p_${projectMap.size + 1}_${tabYear}`;
+        projectMap.set(pKey, {
+          id: cleanId,
+          assignee: currentAssignee,
+          category,
+          part: /영상|티저|릴스|편집|MV/i.test(projTitle) ? 'video' : 'design',
+          title: projTitle,
+          weeklyNotes: {},
+          sortOrder: projectMap.size + 1,
+        });
+      }
+      const projObj = projectMap.get(pKey);
+
+      for (const [ci, meta] of colMap.entries()) {
+        const rawTxt = String(row[ci] || '').trim();
+        if (!rawTxt) continue;
+        if (meta.type === 'note') {
+          projObj.weeklyNotes[meta.weekKey] = rawTxt;
+        } else if (meta.type === 'day' && !meta.isOverflow) {
+          if (leaveRe.test(rawTxt) && rawTxt.length <= 28) {
+            leavesOut[`${currentAssignee}__${meta.date}`] = rawTxt.replace(/\*/g, '').trim();
+            continue;
+          }
+          const dueHit = rawTxt.match(/~?\s*(\d{1,2})\/(\d{1,2})/);
+          let inferredDue = '';
+          if (dueHit) {
+            const dm = Number(dueHit[1]);
+            const dd = Number(dueHit[2]);
+            let dy = tabYear;
+            if (tabMonth === 12 && dm === 1) dy = tabYear + 1;
+            inferredDue = `${dy}-${String(dm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+          }
+          tasksOut.push({
+            id: `sync_t_${projObj.id}_${meta.date}`,
+            projectId: projObj.id,
+            assignee: currentAssignee,
+            part: projObj.part,
+            category: projObj.category,
+            date: meta.date,
+            dueDate: inferredDue,
+            text: rawTxt,
+            status: /완료|수령완료/.test(rawTxt) ? 'done' : /발주/.test(rawTxt) ? 'order' : /컨펌\s*대기|확인\s*필요/.test(rawTxt) ? 'confirm' : /수정\s*요청/.test(rawTxt) ? 'revision' : /공유/.test(rawTxt) ? 'shared' : 'working',
+            tags: [],
+            isDeadline: /최종\s*마감|발주|납품/.test(rawTxt),
+          });
+        }
+      }
+    }
+  }
+
+  for (const rtab of (payload.roadmapTabs || [])) {
+    const yHit = String(rtab.name || '').match(/(20\d{2})/);
+    const rmYear = yHit ? Number(yHit[1]) : 2027;
+    const rows = [];
+    const grid = rtab.values || [];
+    let hdrRow = -1;
+    const monthColMap = {};
+    for (let r = 0; r < Math.min(5, grid.length); r++) {
+      if (grid[r].some((v) => String(v || '').trim() === '1월')) {
+        hdrRow = r;
+        grid[r].forEach((v, c) => {
+          const s = String(v || '').trim();
+          const mNum = s.match(/^(\d{1,2})월$/);
+          if (mNum && c > 0) {
+            const num = Number(mNum[1]);
+            if (num === 12 && c <= 2) return;
+            monthColMap[`m${num}`] = c;
+          } else if (s.includes('분기점')) {
+            monthColMap.pivot = c;
+          }
+        });
+        break;
+      }
+    }
+    if (hdrRow !== -1) {
+      let curOwner = '';
+      for (let r = hdrRow + 1; r < grid.length; r++) {
+        const first = String(grid[r][0] || '').trim();
+        if (!first) continue;
+        const hasMonthVal = Object.values(monthColMap).some((ci) => String(grid[r][ci] || '').trim().length > 0);
+        if (!hasMonthVal && first.length <= 4) {
+          curOwner = resolveStaffRealName(first);
+          continue;
+        }
+        const cells = {};
+        for (const [k, ci] of Object.entries(monthColMap)) {
+          const val = String(grid[r][ci] || '').trim();
+          if (val) cells[k] = val;
+        }
+        if (Object.keys(cells).length > 0) {
+          rows.push({
+            id: `rm_${rmYear}_${rows.length + 1}`,
+            owner: curOwner || '크리에이티브',
+            artist: first,
+            cells,
+          });
+        }
+      }
+      if (rows.length > 0) roadmapByYearOut[rmYear] = { rows };
+    }
+  }
+
+  const ops = [];
+  for (const p of projectMap.values()) {
+    const { id, ...rest } = p;
+    ops.push({ col: 'creative_projects', id, data: { ...rest, createdAtMs: now, updatedAtMs: now } });
+  }
+  for (const t of tasksOut) {
+    const { id, ...rest } = t;
+    ops.push({ col: 'creative_tasks', id, data: { ...rest, comments: [], createdAtMs: now, updatedAtMs: now } });
+  }
+  for (const rq of requestsOut) {
+    const { id, ...rest } = rq;
+    ops.push({ col: 'creative_requests', id, data: { ...rest, createdAtMs: now, updatedAtMs: now } });
+  }
+
+  for (let i = 0; i < ops.length; i += 380) {
+    const batch = writeBatch(db);
+    ops.slice(i, i + 380).forEach((o) => batch.set(doc(db, o.col, o.id), o.data, { merge: true }));
+    await batch.commit();
+  }
+
+  const metaBatch = writeBatch(db);
+  metaBatch.set(doc(db, 'app_settings', 'creative_calendar_meta'), { teamEvents: teamEventsOut, leaves: leavesOut, updatedAtMs: now }, { merge: true });
+  metaBatch.set(doc(db, 'app_settings', 'creative_roadmap'), { byYear: roadmapByYearOut, updatedAtMs: now }, { merge: true });
+  metaBatch.set(doc(db, 'app_settings', 'creative_config'), { sheetSyncUrl: url, lastSyncedAtMs: now, updatedAtMs: now }, { merge: true });
+  await metaBatch.commit();
+
+  return {
+    tabs: (payload.calendarTabs || []).length,
+    projects: projectMap.size,
+    tasks: tasksOut.length,
+    requests: requestsOut.length,
+  };
 }

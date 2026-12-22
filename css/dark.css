@@ -104,3 +104,17 @@
 [data-theme="dark"] a.app-sw-item:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
 [data-theme="dark"] .app-sw-item.is-current { background: var(--surface-3); color: var(--brand-mpmg); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); }
 [data-theme="dark"] .si-preview-box { background: var(--brand-mpmg-soft); border-color: var(--brand-mpmg-border); color: var(--text); }
+
+/* [v3] 다크모드 좌측 파트 레일 · 컴팩트 매트릭스 · 리치 호버 카드 · 모바일 프로젝트 카드 */
+[data-theme="dark"] .part-filter-rail { background: var(--surface-2); border-color: var(--border); }
+[data-theme="dark"] .part-rail-btn { background: var(--surface); color: var(--muted); }
+[data-theme="dark"] .part-rail-btn:hover { border-color: #3b4b68; color: var(--text); }
+[data-theme="dark"] .part-rail-btn.active { background: #4f46e5; border-color: #4f46e5; color: #fff; }
+[data-theme="dark"] .part-rail-btn.is-design.active { background: #db2777; border-color: #db2777; }
+[data-theme="dark"] .part-rail-btn.is-video.active { background: #2563eb; border-color: #2563eb; }
+[data-theme="dark"] .ct-compact-note-pin { background: #3b2f10; color: #fde68a; }
+[data-theme="dark"] .ct-hover-card { background: rgba(17, 24, 39, 0.97); border-color: var(--border); box-shadow: 0 20px 48px rgba(0, 0, 0, 0.6); }
+[data-theme="dark"] .ct-hc-note-box,
+[data-theme="dark"] .m-po-note { background: #29210f; border-color: rgba(251, 191, 36, 0.35); color: #fde68a; }
+[data-theme="dark"] .m-po-card { background: var(--surface); border-color: var(--border); }
+[data-theme="dark"] .m-po-task-item { background: var(--surface-2); border-color: var(--border); }
