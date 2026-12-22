@@ -137,3 +137,27 @@
   border-color: var(--primary);
   color: #ffffff;
 }
+
+/* [v3.3] 다크모드 알림함 업무 브리핑 — 오늘 딥 인디고 틴트 / 마감 지연 크림슨 틴트 */
+[data-theme="dark"] .notif-summary-preview:hover {
+  background: var(--surface-3);
+  border-color: #3b4b68;
+}
+[data-theme="dark"] .notif-summary-preview.is-today-item {
+  background: linear-gradient(90deg, rgba(79, 70, 229, 0.26) 0%, rgba(59, 130, 246, 0.14) 100%);
+  border-color: rgba(129, 140, 248, 0.45);
+  border-left: 3px solid #818cf8;
+}
+[data-theme="dark"] .notif-summary-preview.is-today-item:hover {
+  background: linear-gradient(90deg, rgba(79, 70, 229, 0.34) 0%, rgba(59, 130, 246, 0.2) 100%);
+  border-color: rgba(165, 180, 252, 0.62);
+}
+[data-theme="dark"] .notif-summary-preview.is-overdue-item {
+  background: linear-gradient(90deg, rgba(239, 68, 68, 0.22) 0%, rgba(239, 68, 68, 0.1) 100%);
+  border-color: rgba(248, 113, 113, 0.42);
+  border-left: 3px solid #f87171;
+}
+[data-theme="dark"] .notif-summary-preview.is-overdue-item:hover {
+  background: linear-gradient(90deg, rgba(239, 68, 68, 0.3) 0%, rgba(239, 68, 68, 0.16) 100%);
+  border-color: rgba(252, 165, 165, 0.58);
+}

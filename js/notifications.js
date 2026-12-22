@@ -7,7 +7,7 @@ import {
   onSnapshot,
   setDoc,
   state,
-} from './firebase-state.js?v=3.2';
+} from './firebase-state.js?v=3.3';
 import {
   esc,
   formatShortDate,
@@ -22,8 +22,8 @@ import {
   safeDocId,
   shiftDateStr,
   showToast,
-} from './utils.js?v=3.2';
-import { closeModal, openModal, openTaskModal, showAppConfirm } from './modals.js?v=3.2';
+} from './utils.js?v=3.3';
+import { closeModal, openModal, openTaskModal, showAppConfirm } from './modals.js?v=3.3';
 
 const NOTIF_DOCK_COLLAPSED_KEY = 'mpmg_creative_notif_dock_collapsed_v1';
 const DAILY_BRIEFING_KEY_PREFIX = 'mpmg_creative_10am_briefing_v1_';
@@ -504,11 +504,14 @@ function renderBriefingInto(cardEl, { isDock = true } = {}) {
       listHtml = `<div class="briefing-inline-list">${items.map((t) => {
         const refDate = t.dueDate || t.date;
         const dday = getDdayDiff(refDate);
-        const dayCls = dday !== null && dday < 0 ? 'is-overdue' : dday === 0 ? 'is-today' : '';
-        const dayText = dday === 0 ? '오늘' : dday !== null && dday < 0 ? `D+${Math.abs(dday)}` : formatShortDate(refDate);
+        const isOverdueItem = dday !== null && dday < 0;
+        const isTodayItem = dday === 0 || t.date === data.today;
+        const dayCls = isOverdueItem ? 'is-overdue' : isTodayItem ? 'is-today' : '';
+        const rowStateCls = isOverdueItem ? 'is-overdue-item' : isTodayItem ? 'is-today-item' : '';
+        const dayText = dday === 0 ? '오늘' : isOverdueItem ? `D+${Math.abs(dday)}` : t.date === data.today ? '오늘' : formatShortDate(refDate);
         const st = getStatusMeta(t.status);
         return `
-          <button type="button" class="notif-summary-preview" data-notif-open-task="${esc(t.id)}">
+          <button type="button" class="notif-summary-preview ${rowStateCls}" data-notif-open-task="${esc(t.id)}">
             <span class="briefing-inline-day ${dayCls}">${esc(dayText)}</span>
             <span class="notif-summary-preview-text">${esc(t.category ? `[${t.category}] ` : '')}${esc(t.text)}</span>
             <span class="ct-status-pill ${st.cls}" style="pointer-events:none;">${esc(st.label)}</span>

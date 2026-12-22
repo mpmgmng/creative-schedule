@@ -14,7 +14,7 @@ import {
   signOut,
   state,
   updatePassword,
-} from './firebase-state.js?v=3.2';
+} from './firebase-state.js?v=3.3';
 import {
   applyThemeMode,
   canEditCreativeBoard,
@@ -32,29 +32,29 @@ import {
   scrollMainToTop,
   shiftDateStr,
   showToast,
-} from './utils.js?v=3.2';
+} from './utils.js?v=3.3';
 import {
   checkForAppUpdate,
   ensureCreativeTasksCoverDate,
   setRenderCallback,
   startRealtimeListeners,
   stopRealtimeListeners,
-} from './data-sync.js?v=3.2';
+} from './data-sync.js?v=3.3';
 import {
   initNotifications,
   renderNotifSurfaces,
   setNotifJumpTabCallback,
   startCreativeNotifListener,
   updateNotifBadgeUI,
-} from './notifications.js?v=3.2';
-import { bindTimelineEvents, hideHoverCard, renderTimelineTab } from './views-timeline.js?v=3.2';
+} from './notifications.js?v=3.3';
+import { bindTimelineEvents, hideHoverCard, renderTimelineTab } from './views-timeline.js?v=3.3';
 import {
   bindBoardsEvents,
   renderMyTasksTab,
   renderRequestsTab,
   renderRoadmapTab,
   renderTeamSettingsTab,
-} from './views-boards.js?v=3.2';
+} from './views-boards.js?v=3.3';
 import {
   bindModalEvents,
   closeModal,
@@ -63,7 +63,7 @@ import {
   openRequestModal,
   openTaskModal,
   showAppConfirm,
-} from './modals.js?v=3.2';
+} from './modals.js?v=3.3';
 
 // =========================================================
 // 앱 셸 & 탭 렌더링

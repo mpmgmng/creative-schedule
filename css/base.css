@@ -1698,3 +1698,32 @@ a.app-sw-item:hover {
     font-size: 13.5px;
   }
 }
+
+/* [v3.3] 알림함 업무 브리핑 — 오늘 작업 강조 배경 + 좌측 포인트 바 / 마감 지연 레드 틴트 */
+.notif-summary-preview {
+  transition: background-color 0.13s, border-color 0.13s;
+}
+.notif-summary-preview:hover {
+  background: var(--surface-3);
+  border-color: #cbd5e1;
+}
+.notif-summary-preview.is-today-item {
+  background: linear-gradient(90deg, #eef3ff 0%, #f5f8ff 100%);
+  border-color: rgba(41, 41, 140, 0.28);
+  border-left: 3px solid var(--brand-mpmg);
+  padding-left: 6px;
+}
+.notif-summary-preview.is-today-item:hover {
+  background: linear-gradient(90deg, #e3ecff 0%, #edf3ff 100%);
+  border-color: rgba(41, 41, 140, 0.42);
+}
+.notif-summary-preview.is-overdue-item {
+  background: linear-gradient(90deg, #fef2f2 0%, #fff7f7 100%);
+  border-color: rgba(220, 38, 38, 0.3);
+  border-left: 3px solid var(--danger);
+  padding-left: 6px;
+}
+.notif-summary-preview.is-overdue-item:hover {
+  background: linear-gradient(90deg, #fee2e2 0%, #fef2f2 100%);
+  border-color: rgba(220, 38, 38, 0.48);
+}
