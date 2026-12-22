@@ -90,7 +90,7 @@ export const $ = (id) => document.getElementById(id);
 
 export const TEAM_META = {
   management: { label: '매니지먼트', cls: 'team-management' },
-  creative: { label: '크리팀', cls: 'team-creative' },
+  creative: { label: '크리에이티브', cls: 'team-creative' },
   marketing: { label: '마케팅', cls: 'team-marketing' },
   anr: { label: 'A&R', cls: 'team-anr' },
   none: { label: 'MPMG MUSIC', cls: 'team-mpmgmusic' },

@@ -1,5 +1,5 @@
 // MPMG MUSIC Creative Calendar v1 — js/views-boards.js
-import { $, ROLE_LABELS, TEAM_META, state } from './firebase-state.js?v=2';
+import { $, ROLE_LABELS, TEAM_META, state } from './firebase-state.js?v=2.1';
 import {
   canEditCreativeBoard,
   canManageCreativeTeam,
@@ -14,7 +14,7 @@ import {
   getStatusMeta,
   getTodayKstStr,
   showToast,
-} from './utils.js?v=2';
+} from './utils.js?v=2.1';
 import {
   ensureRoadmapYearInitialized,
   saveCreativeConfigPatch,
@@ -25,12 +25,12 @@ import {
   ensureCreativeTasksCoverDate,
   importRealDesignSheetData,
   parseCreativeSheetTsv,
-} from './data-sync.js?v=2';
+} from './data-sync.js?v=2.1';
 import {
   getCreativeBriefingData,
   getEmailByStaffName,
   sendCreativeInAppNotif,
-} from './notifications.js?v=2';
+} from './notifications.js?v=2.1';
 import {
   closeModal,
   openModal,
@@ -38,7 +38,7 @@ import {
   openRequestModal,
   openTaskModal,
   showAppConfirm,
-} from './modals.js?v=2';
+} from './modals.js?v=2.1';
 
 // =========================================================
 // 탭 2: 내 작업 · 마감 관리
@@ -239,7 +239,7 @@ export function renderTeamSettingsTab() {
 
   const teamOrder = [
     { key: 'all', label: '전체' },
-    { key: 'creative', label: '크리팀' },
+    { key: 'creative', label: '크리에이티브' },
     { key: 'management', label: '매니지먼트' },
     { key: 'marketing', label: '마케팅' },
     { key: 'anr', label: 'A&R' },
@@ -288,9 +288,9 @@ export function renderTeamSettingsTab() {
       const crRoleLabel = isTargetSuperAdmin
         ? '총괄 관리자'
         : flags.isCreativeLead
-          ? '크리팀장'
+          ? '크리에이티브 팀장'
           : (flags.isDesign || flags.isVideo)
-            ? '크리팀 담당자'
+            ? '크리에이티브 담당자'
             : '타팀 열람·요청자';
 
       return `
@@ -312,7 +312,7 @@ export function renderTeamSettingsTab() {
               </button>
               ${isSuperAdmin ? `
                 <button type="button" class="toggle-chip is-lead ${flags.isCreativeLead ? 'is-on' : ''}" data-toggle-part="${esc(email)}__isCreativeLead">
-                  <span>크리 팀장</span><span class="tc-track"></span>
+                  <span>크리에이티브 팀장</span><span class="tc-track"></span>
                 </button>
               ` : ''}
             `}

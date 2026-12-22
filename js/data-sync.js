@@ -15,15 +15,15 @@ import {
   updateDoc,
   where,
   writeBatch,
-} from './firebase-state.js?v=2';
+} from './firebase-state.js?v=2.1';
 import {
   getCreativeMembers,
   getEffectiveUser,
   getTodayKstStr,
   shiftDateStr,
   showToast,
-} from './utils.js?v=2';
-import { startCreativeNotifListener, stopCreativeNotifListener } from './notifications.js?v=2';
+} from './utils.js?v=2.1';
+import { startCreativeNotifListener, stopCreativeNotifListener } from './notifications.js?v=2.1';
 
 let renderCallback = null;
 let renderFrame = 0;
@@ -686,7 +686,7 @@ export function parseCreativeSheetTsv(rawText, yearMonth, defaultPart = 'design'
       currentAssignee = resolveStaffRealName(cVal);
       continue;
     }
-    if (!currentAssignee) currentAssignee = resolveStaffRealName('크리팀');
+    if (!currentAssignee) currentAssignee = resolveStaffRealName('크리에이티브');
 
     const projTitle = pVal || cVal;
     const category = pVal ? cVal : '기타';

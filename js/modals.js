@@ -7,7 +7,7 @@ import {
   TASK_STATUS_LIST,
   appRuntime,
   state,
-} from './firebase-state.js?v=2';
+} from './firebase-state.js?v=2.1';
 import {
   canEditCreativeBoard,
   canManageCreativeTeam,
@@ -19,7 +19,7 @@ import {
   getTodayKstStr,
   shiftDateStr,
   showToast,
-} from './utils.js?v=2';
+} from './utils.js?v=2.1';
 import {
   deleteCreativeProject,
   deleteCreativeRequest,
@@ -31,12 +31,12 @@ import {
   saveCreativeTask,
   saveProjectWeeklyNote,
   saveRoadmapCell,
-} from './data-sync.js?v=2';
+} from './data-sync.js?v=2.1';
 import {
   getCreativeLeadEmails,
   getEmailByStaffName,
   sendCreativeInAppNotif,
-} from './notifications.js?v=2';
+} from './notifications.js?v=2.1';
 
 export function openModal(id) {
   const el = $(id);
@@ -58,7 +58,7 @@ export function closeModal(id) {
   }
 }
 
-export function showAppConfirm(message, { title = 'MPMG MUSIC 크리팀', okText = '확인', cancelText = '취소', danger = false } = {}) {
+export function showAppConfirm(message, { title = 'MPMG MUSIC 크리에이티브', okText = '확인', cancelText = '취소', danger = false } = {}) {
   return new Promise((resolve) => {
     appRuntime.activeDialogResolver = resolve;
     appRuntime.activeDialogCancelVal = false;

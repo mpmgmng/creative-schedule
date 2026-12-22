@@ -9,7 +9,7 @@ import {
   THEME_MOON_SVG,
   THEME_SUN_SVG,
   state,
-} from './firebase-state.js?v=2';
+} from './firebase-state.js?v=2.1';
 
 export function esc(str) {
   return String(str ?? '')
@@ -163,7 +163,7 @@ export function getMemberCreativeFlags(staff) {
       isCreativeLead: Boolean(cfg.isCreativeLead),
     };
   }
-  // 초기 설정 전 기본값: 기존 staff의 team === 'creative' 인원은 자동 디자인 ON, 팀장은 크리팀장 ON
+  // 초기 설정 전 기본값: 기존 staff의 team === 'creative' 인원은 자동 디자인 ON, 팀장은 크리에이티브 팀장 ON
   const isCreativeTeam = String(staff.team || '').toLowerCase() === 'creative';
   const isLead = staff.role === 'lead' || staff.role === 'manager';
   return {
