@@ -9,7 +9,7 @@ import {
   THEME_MOON_SVG,
   THEME_SUN_SVG,
   state,
-} from './firebase-state.js?v=1';
+} from './firebase-state.js?v=2';
 
 export function esc(str) {
   return String(str ?? '')
@@ -189,11 +189,15 @@ export function getRealStaffProfile() {
 export function getEffectiveUser() {
   const real = getRealStaffProfile();
   if (!real) return null;
-  if (real.role === 'admin' && state.impersonateEmail) {
+  if (isAdminRole(real.role) && state.impersonateEmail) {
     const target = state.staffList.find((s) => String(s.email || '').toLowerCase() === state.impersonateEmail.toLowerCase());
     if (target) return target;
   }
   return real;
+}
+
+export function isAdminRole(role) {
+  return role === 'admin' || role === 'subadmin';
 }
 
 export function getUserCreativeRole(user) {
@@ -211,8 +215,9 @@ export function canEditCreativeBoard(user) {
 }
 
 export function canManageCreativeTeam(user) {
+  if (!user) return false;
   const r = getUserCreativeRole(user);
-  return r === 'admin' || r === 'creative_lead';
+  return r === 'admin' || user.role === 'subadmin' || r === 'creative_lead';
 }
 
 export function getCreativeMembers() {

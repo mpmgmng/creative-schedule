@@ -1,5 +1,5 @@
 // MPMG MUSIC Creative Calendar v1 — js/views-timeline.js
-import { $, state } from './firebase-state.js?v=1';
+import { $, state } from './firebase-state.js?v=2';
 import {
   buildTimelineColumns,
   canEditCreativeBoard,
@@ -15,22 +15,22 @@ import {
   getWeekDates,
   shiftDateStr,
   showToast,
-} from './utils.js?v=1';
+} from './utils.js?v=2';
 import {
   deleteCreativeTask,
   saveCreativeTask,
   saveProjectWeeklyNote,
-} from './data-sync.js?v=1';
+} from './data-sync.js?v=2';
 import {
   getCreativeLeadEmails,
   getEmailByStaffName,
   sendCreativeInAppNotif,
-} from './notifications.js?v=1';
+} from './notifications.js?v=2';
 import {
   openProjectModal,
   openQuickDayModal,
   openTaskModal,
-} from './modals.js?v=1';
+} from './modals.js?v=2';
 
 function getFilteredProjectsAndTasks(user) {
   const q = state.searchQuery.trim().toLowerCase();
@@ -229,7 +229,7 @@ export function renderTimelineTab() {
       <tr>
         <td colspan="${cols.length + 2}">
           <div class="grouped-empty-state">
-            아직 등록된 크리에이티브 프로젝트가 없습니다.<br />
+            아직 등록된 크리팀 프로젝트가 없습니다.<br />
             우측 상단 <strong>+ 프로젝트</strong> 버튼으로 시작하거나, <strong>팀 · 파트 설정</strong>에서 디자인/영상 담당자 토글을 켜주세요.
           </div>
         </td>

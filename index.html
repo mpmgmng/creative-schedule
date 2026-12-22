@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko" data-app-version="1">
+<html lang="ko" data-app-version="2">
 <head>
   <meta charset="UTF-8" />
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
@@ -28,10 +28,10 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-  <title>MPMG MUSIC 크리에이티브 캘린더</title>
-  <link rel="stylesheet" href="./css/base.css?v=1" />
-  <link rel="stylesheet" href="./css/timeline.css?v=1" />
-  <link rel="stylesheet" href="./css/dark.css?v=1" />
+  <title>MPMG MUSIC 크리팀 캘린더</title>
+  <link rel="stylesheet" href="./css/base.css?v=2" />
+  <link rel="stylesheet" href="./css/timeline.css?v=2" />
+  <link rel="stylesheet" href="./css/dark.css?v=2" />
 </head>
 <body>
   <!-- 로그인 화면 -->
@@ -45,7 +45,7 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
         </button>
       </div>
-      <h1>크리에이티브 캘린더</h1>
+      <h1>크리팀 캘린더</h1>
       <p>디자인 · 영상 제작 타임라인 · 실시간 업무 수정 및 마감 관리</p>
 
       <form id="loginForm">
@@ -76,10 +76,16 @@
   <!-- 메인 앱 화면 (100dvh App-Shell) -->
   <div id="appScreen" class="hidden">
     <header class="topbar">
-      <div id="brandScrollTop" class="brand">
-        <span class="sync-dot"></span>
-        <span class="brand-main">MPMG MUSIC</span>
-        <span class="brand-sub">크리에이티브</span>
+      <div class="topbar-left">
+        <div id="brandScrollTop" class="brand">
+          <span class="sync-dot"></span>
+          <span class="brand-main">MPMG MUSIC</span>
+          <span class="brand-sub">크리팀</span>
+        </div>
+        <nav class="app-switcher" aria-label="앱 전환">
+          <a class="app-sw-item" href="https://mpmgmng.github.io/management-schedule/" title="매니지먼트 스케줄로 이동">스케줄</a>
+          <span class="app-sw-item is-current" aria-current="page">크리팀</span>
+        </nav>
       </div>
       <div class="top-actions">
         <button type="button" id="currentUserChip" class="user-chip"></button>
@@ -233,24 +239,29 @@
           </div>
         </section>
 
-        <!-- 탭 5: 크리에이티브 팀 · 파트 설정 -->
+        <!-- 탭 5: 크리팀 · 파트 설정 (매니지먼트 직원 구분 양식 통일 + 시트 데이터 이식) -->
         <section id="tab-team" class="hidden">
           <div class="panel">
             <div class="tab-sticky-head">
               <div class="panel-head-inline">
                 <div class="head-title-group">
-                  <strong>크리에이티브 팀 · 파트 설정</strong>
+                  <strong>크리팀 · 파트 설정</strong>
                   <span class="badge badge-artist">디자인 / 영상 토글</span>
                 </div>
                 <div class="panel-head-actions">
-                  <button type="button" id="btnSeedSampleData" class="btn btn-sm">시트 기본 예시 불러오기</button>
+                  <button type="button" id="btnImportRealSheet" class="btn btn-primary btn-sm">시트 실제 데이터 이식 (26.12~27)</button>
+                  <button type="button" id="btnOpenSheetPasteModal" class="btn btn-sm">시트 붙여넣기 가져오기</button>
                 </div>
+              </div>
+              <div class="staff-toolbar-bar">
+                <div id="teamFilterChips" class="quick-chips"></div>
+                <input id="teamStaffSearch" class="input staff-search-input" type="search" placeholder="이름 · 이메일 검색" />
               </div>
             </div>
             <p class="settings-guide-text">
-              기존 MPMG 직원 계정을 그대로 연동합니다. <strong>디자인</strong> 또는 <strong>영상</strong> 토글이 켜진 직원은 프로젝트 캘린더 담당자로 표시되며, 토글이 꺼진 타팀 직원은 자동으로 <strong>타팀 열람·요청자</strong> 권한으로 접속합니다.
+              매니지먼트 스케줄 앱의 직원 명단(<code>app_settings/staff</code>)과 실시간 자동 연동됩니다. 직원을 매니지먼트 앱에서 추가하면 이 목록에도 즉시 반영되며, <strong>디자인</strong> 또는 <strong>영상</strong> 토글이 켜진 직원만 캘린더 담당자로 표시됩니다.
             </p>
-            <div id="creativeStaffToggleList" class="staff-toggle-list"></div>
+            <div id="creativeStaffToggleList" class="staff-group-wrap"></div>
           </div>
         </section>
       </main>
@@ -566,11 +577,52 @@
     </div>
   </div>
 
+  <!-- 시트 복사·붙여넣기 일괄 가져오기 모달 -->
+  <div id="sheetImportModal" class="modal-backdrop hidden">
+    <div class="modal modal-wide" style="max-width:680px;">
+      <div class="sheet-handle"></div>
+      <div class="modal-head">
+        <div>
+          <h3 style="margin:0;">구글 시트 붙여넣기 일괄 가져오기</h3>
+          <p class="modal-sub">주간캘린더 탭(예: 주간캘린더_2701)의 표를 복사(Ctrl+C)해 아래에 붙여넣으면 담당자·프로젝트·일자별 업무를 자동 이식합니다.</p>
+        </div>
+        <button type="button" class="modal-close-icon" data-close="sheetImportModal" aria-label="닫기">×</button>
+      </div>
+      <form id="sheetImportForm">
+        <div class="field-row-2">
+          <div class="field">
+            <label for="siYearMonth">기준 연·월 (YYYY-MM)</label>
+            <input id="siYearMonth" class="input" type="month" required />
+          </div>
+          <div class="field">
+            <label for="siDefaultPart">기본 파트</label>
+            <select id="siDefaultPart" class="select">
+              <option value="design">디자인</option>
+              <option value="video">영상</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="siPasteText">시트 표 복사·붙여넣기 (TSV)</label>
+          <textarea id="siPasteText" class="textarea" rows="8" placeholder="구글 시트에서 날짜 행(1, 2, 3...)부터 담당자·프로젝트 행까지 드래그 복사 후 붙여넣으세요."></textarea>
+        </div>
+        <div id="siPreviewBox" class="si-preview-box hidden"></div>
+        <div class="modal-foot">
+          <button type="button" id="btnClearSiPaste" class="btn btn-sm">비우기</button>
+          <div class="modal-foot-right">
+            <button type="button" class="btn btn-sm" data-close="sheetImportModal">취소</button>
+            <button type="submit" id="btnCommitSiPaste" class="btn btn-primary btn-sm" disabled>일괄 이식</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- 커스텀 확인 다이얼로그 -->
   <div id="appDialogModal" class="modal-backdrop hidden">
     <div class="modal modal-app-dialog">
       <div class="dialog-brand-head">
-        <span id="appDialogTitle" class="dialog-brand-title">MPMG MUSIC 크리에이티브</span>
+        <span id="appDialogTitle" class="dialog-brand-title">MPMG MUSIC 크리팀</span>
         <button type="button" id="appDialogCloseX" class="modal-close-icon" aria-label="닫기">×</button>
       </div>
       <div id="appDialogMessage" class="dialog-message"></div>
@@ -586,6 +638,6 @@
 
   <div id="toastBanner" class="toast-banner" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/app.js?v=1"></script>
+  <script type="module" src="./js/app.js?v=2"></script>
 </body>
 </html>

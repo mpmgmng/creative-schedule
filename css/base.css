@@ -1266,3 +1266,117 @@ body:has(#appScreen:not(.hidden)) {
   .inapp-popup-stack { top: calc(56px + env(safe-area-inset-top)); left: 12px; right: 12px; width: auto; }
   .toast-banner { bottom: calc(68px + env(safe-area-inset-bottom)); }
 }
+
+/* =========================================================
+   [v2] 상단 앱 전환 스위치 · 부서 컬러 도트 · 시점 구분선 · 팀 설정 툴바
+   ========================================================= */
+.topbar-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.app-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-3);
+  flex-shrink: 0;
+}
+.app-sw-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.14s, color 0.14s, box-shadow 0.14s;
+}
+a.app-sw-item:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.7);
+}
+.app-sw-item.is-current {
+  background: var(--surface);
+  color: var(--brand-mpmg);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1);
+  cursor: default;
+}
+.imp-divider {
+  width: 1px;
+  height: 16px;
+  background: #334155;
+  flex-shrink: 0;
+  margin: 0 2px;
+}
+.chip-team-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-right: 5px;
+  flex-shrink: 0;
+}
+.chip-team-dot.team-management { background: #0284c7; }
+.chip-team-dot.team-creative { background: #db2777; }
+.chip-team-dot.team-marketing { background: #059669; }
+.chip-team-dot.team-anr { background: #d97706; }
+.chip-team-dot.team-mpmgmusic { background: #29298c; }
+
+.staff-toolbar-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 9px;
+}
+.staff-search-input {
+  width: 210px;
+  min-height: 30px !important;
+  height: 30px;
+  padding: 4px 10px !important;
+  font-size: 12.5px !important;
+}
+.staff-group-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.team-section-group {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.team-section-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12.5px;
+  font-weight: 800;
+}
+.si-preview-box {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--brand-mpmg-border);
+  background: var(--brand-mpmg-soft);
+  font-size: 12px;
+  color: var(--text);
+  line-height: 1.5;
+  margin-bottom: 10px;
+}
+@media (max-width: 960px) {
+  .topbar-left { gap: 7px; }
+  .app-sw-item { height: 22px; padding: 0 8px; font-size: 11px; }
+  .staff-search-input { width: 100%; }
+}

@@ -90,13 +90,32 @@ export const $ = (id) => document.getElementById(id);
 
 export const TEAM_META = {
   management: { label: '매니지먼트', cls: 'team-management' },
-  creative: { label: '크리에이티브', cls: 'team-creative' },
+  creative: { label: '크리팀', cls: 'team-creative' },
   marketing: { label: '마케팅', cls: 'team-marketing' },
   anr: { label: 'A&R', cls: 'team-anr' },
   none: { label: 'MPMG MUSIC', cls: 'team-mpmgmusic' },
 };
 
 // 기존 매니지먼트 앱 아티스트 컬러 + 크리에이티브 전용 구분 컬러
+
+export const ROLE_LABELS = {
+  admin: 'ADMIN (총괄)',
+  subadmin: 'ADMIN (부관리자)',
+  lead: 'LEADER',
+  member: '팀원',
+  viewer: '열람자',
+  manager: 'LEADER',
+};
+
+export const SHORT_ROLE_LABELS = {
+  admin: '총괄',
+  subadmin: '부관리자',
+  lead: '팀장',
+  manager: '팀장',
+  member: '팀원',
+  viewer: '열람',
+};
+
 export const CREATIVE_CATEGORIES = [
   '소란', '쏜애플', '터치드', '라쿠나', 'SURL', '유다빈밴드', '솔루션스',
   '컨파인드 화이트', '임지우', '이준형', 'KIK', 'OurR',
@@ -173,6 +192,8 @@ export const state = {
   deadlineOnly: false,
   searchQuery: '',
   reqFilter: 'open', // 'open' | 'assigned' | 'done'
+  staffTeamFilter: 'all',
+  staffSearch: '',
 
   // Inline editing & DnD state
   inlineCellKey: '', // `${projectId}__${dateYmd}`

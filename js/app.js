@@ -2,6 +2,7 @@
 import {
   $,
   EmailAuthProvider,
+  SHORT_ROLE_LABELS,
   TEAM_META,
   auth,
   browserLocalPersistence,
@@ -13,7 +14,7 @@ import {
   signOut,
   state,
   updatePassword,
-} from './firebase-state.js?v=1';
+} from './firebase-state.js?v=2';
 import {
   applyThemeMode,
   canEditCreativeBoard,
@@ -25,34 +26,35 @@ import {
   getStoredThemeMode,
   getTodayKstStr,
   getUserCreativeRole,
+  isAdminRole,
   isDarkThemeActive,
   normalizeLoginEmail,
   scrollMainToTop,
   shiftDateStr,
   showToast,
-} from './utils.js?v=1';
+} from './utils.js?v=2';
 import {
   checkForAppUpdate,
   ensureCreativeTasksCoverDate,
   setRenderCallback,
   startRealtimeListeners,
   stopRealtimeListeners,
-} from './data-sync.js?v=1';
+} from './data-sync.js?v=2';
 import {
   initNotifications,
   renderNotifSurfaces,
   setNotifJumpTabCallback,
   startCreativeNotifListener,
   updateNotifBadgeUI,
-} from './notifications.js?v=1';
-import { bindTimelineEvents, renderTimelineTab } from './views-timeline.js?v=1';
+} from './notifications.js?v=2';
+import { bindTimelineEvents, renderTimelineTab } from './views-timeline.js?v=2';
 import {
   bindBoardsEvents,
   renderMyTasksTab,
   renderRequestsTab,
   renderRoadmapTab,
   renderTeamSettingsTab,
-} from './views-boards.js?v=1';
+} from './views-boards.js?v=2';
 import {
   bindModalEvents,
   closeModal,
@@ -61,7 +63,7 @@ import {
   openRequestModal,
   openTaskModal,
   showAppConfirm,
-} from './modals.js?v=1';
+} from './modals.js?v=2';
 
 // =========================================================
 // 앱 셸 & 탭 렌더링
@@ -69,20 +71,60 @@ import {
 function renderImpersonateBar() {
   const real = getRealStaffProfile();
   const bar = $('impersonateBar');
-  if (!real || real.role !== 'admin') {
+  if (!real || !isAdminRole(real.role)) {
     bar.classList.add('hidden');
     return;
   }
   bar.classList.remove('hidden');
   const activeEmail = state.impersonateEmail.toLowerCase();
-  const list = state.staffList.filter((s) => s && s.active !== false && s.role !== 'admin');
-  $('impersonateChips').innerHTML = [
-    `<button type="button" class="imp-chip ${!activeEmail ? 'active' : ''}" data-imp-email="">관리자 본인</button>`,
-    ...list.map((s) => {
-      const em = String(s.email || '').toLowerCase();
-      return `<button type="button" class="imp-chip ${activeEmail === em ? 'active' : ''}" data-imp-email="${esc(em)}">${esc(s.name)}</button>`;
-    }),
-  ].join('');
+  const roleWeight = { admin: 0, subadmin: 1, lead: 2, manager: 2, member: 3, viewer: 4 };
+  const deptOrder = ['creative', 'management', 'marketing', 'anr', 'none'];
+  const candidates = state.staffList
+    .filter((s) => s && s.active !== false && s.email && s.email.toLowerCase() !== real.email.toLowerCase() && (real.role === 'admin' || s.role !== 'admin'))
+    .slice()
+    .sort((a, b) => {
+      const rw = (roleWeight[a.role] ?? 9) - (roleWeight[b.role] ?? 9);
+      if (rw !== 0) return rw;
+      return String(a.name || '').localeCompare(String(b.name || ''), 'ko');
+    });
+
+  const renderChip = (s) => {
+    const tMeta = TEAM_META[s.team || 'none'];
+    const dot = tMeta ? `<span class="chip-team-dot ${tMeta.cls}"></span>` : '';
+    const rLbl = SHORT_ROLE_LABELS[s.role] || s.role;
+    const em = s.email.toLowerCase();
+    const tip = tMeta ? `${tMeta.label} · ${s.name} (${rLbl})` : `${s.name} (${rLbl})`;
+    return `<button type="button" class="imp-chip ${activeEmail === em ? 'active' : ''}" data-imp-email="${esc(em)}" title="${esc(tip)}">${dot}${esc(s.name)} · ${esc(rLbl)}</button>`;
+  };
+
+  const picked = new Set();
+  const parts = [
+    `<button type="button" class="imp-chip ${!activeEmail ? 'active' : ''}" data-imp-email="">본인 · ${esc(SHORT_ROLE_LABELS[real.role] || '관리자')}</button>`,
+  ];
+
+  if (real.role === 'admin') {
+    const subs = candidates.filter((s) => s.role === 'subadmin');
+    if (subs.length > 0) {
+      parts.push('<span class="imp-divider" aria-hidden="true"></span>');
+      subs.forEach((sa) => { picked.add(sa.email.toLowerCase()); parts.push(renderChip(sa)); });
+    }
+  }
+
+  for (const deptKey of deptOrder) {
+    const members = candidates.filter((s) => (s.team || 'none') === deptKey && !picked.has(s.email.toLowerCase()));
+    if (members.length > 0) {
+      parts.push('<span class="imp-divider" aria-hidden="true"></span>');
+      members.forEach((m) => { picked.add(m.email.toLowerCase()); parts.push(renderChip(m)); });
+    }
+  }
+
+  const rest = candidates.filter((s) => !picked.has(s.email.toLowerCase()));
+  if (rest.length > 0) {
+    parts.push('<span class="imp-divider" aria-hidden="true"></span>');
+    rest.forEach((m) => parts.push(renderChip(m)));
+  }
+
+  $('impersonateChips').innerHTML = parts.join('');
 }
 
 function renderAppShell() {
@@ -345,6 +387,12 @@ const onMainScroll = () => {
   });
 };
 getMainScrollEl()?.addEventListener('scroll', onMainScroll, { passive: true });
+$('impersonateChips')?.addEventListener('wheel', (e) => {
+  if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+    e.currentTarget.scrollLeft += e.deltaY;
+    e.preventDefault();
+  }
+}, { passive: false });
 
 // 키보드 단축키 (ESC 모달 닫기, T 오늘, / 검색)
 document.addEventListener('keydown', (e) => {

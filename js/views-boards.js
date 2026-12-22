@@ -1,5 +1,5 @@
 // MPMG MUSIC Creative Calendar v1 — js/views-boards.js
-import { $, TEAM_META, state } from './firebase-state.js?v=1';
+import { $, ROLE_LABELS, TEAM_META, state } from './firebase-state.js?v=2';
 import {
   canEditCreativeBoard,
   canManageCreativeTeam,
@@ -14,26 +14,31 @@ import {
   getStatusMeta,
   getTodayKstStr,
   showToast,
-} from './utils.js?v=1';
+} from './utils.js?v=2';
 import {
   ensureRoadmapYearInitialized,
   saveCreativeConfigPatch,
   saveCreativeProject,
   saveCreativeRequest,
   saveCreativeTask,
-  seedCreativeSheetSample,
-} from './data-sync.js?v=1';
+  commitParsedSheetImport,
+  ensureCreativeTasksCoverDate,
+  importRealDesignSheetData,
+  parseCreativeSheetTsv,
+} from './data-sync.js?v=2';
 import {
   getCreativeBriefingData,
   getEmailByStaffName,
   sendCreativeInAppNotif,
-} from './notifications.js?v=1';
+} from './notifications.js?v=2';
 import {
+  closeModal,
+  openModal,
   openQuickDayModal,
   openRequestModal,
   openTaskModal,
   showAppConfirm,
-} from './modals.js?v=1';
+} from './modals.js?v=2';
 
 // =========================================================
 // 탭 2: 내 작업 · 마감 관리
@@ -231,50 +236,105 @@ export function renderTeamSettingsTab() {
   const user = getEffectiveUser();
   if (!user || !canManageCreativeTeam(user)) return;
   const isSuperAdmin = user.role === 'admin';
-  const members = (state.staffList || [])
-    .filter((s) => s && s.active !== false && s.role !== 'admin')
-    .slice()
-    .sort((a, b) => {
-      const aCr = a.team === 'creative' ? 0 : 1;
-      const bCr = b.team === 'creative' ? 0 : 1;
-      if (aCr !== bCr) return aCr - bCr;
-      return String(a.name || '').localeCompare(String(b.name || ''), 'ko');
-    });
 
-  $('creativeStaffToggleList').innerHTML = members.map((s) => {
-    const email = String(s.email || '').toLowerCase();
-    const flags = getMemberCreativeFlags(s);
-    const tm = TEAM_META[s.team || 'none'] || TEAM_META.none;
-    const roleDesc = flags.isCreativeLead
-      ? '크리에이티브 팀장'
-      : (flags.isDesign || flags.isVideo)
-        ? '크리에이티브 담당자'
-        : '타팀 열람·요청자';
+  const teamOrder = [
+    { key: 'all', label: '전체' },
+    { key: 'creative', label: '크리팀' },
+    { key: 'management', label: '매니지먼트' },
+    { key: 'marketing', label: '마케팅' },
+    { key: 'anr', label: 'A&R' },
+    { key: 'none', label: 'MPMG MUSIC' },
+  ];
 
-    return `
-      <div class="staff-toggle-row">
-        <div class="staff-toggle-info">
+  const activeStaff = (state.staffList || []).filter((s) => s && s.active !== false);
+
+  const chipsEl = $('teamFilterChips');
+  if (chipsEl) {
+    chipsEl.innerHTML = teamOrder.map((t) => {
+      const cnt = t.key === 'all'
+        ? activeStaff.length
+        : activeStaff.filter((s) => (s.team || 'none') === t.key).length;
+      if (t.key !== 'all' && cnt === 0) return '';
+      const tCls = TEAM_META[t.key]?.cls || '';
+      const dot = tCls ? `<span class="chip-team-dot ${tCls}"></span>` : '';
+      return `<button type="button" class="chip ${state.staffTeamFilter === t.key ? 'active' : ''}" data-cr-team-filter="${t.key}">${dot}${esc(t.label)} (${cnt})</button>`;
+    }).join('');
+  }
+
+  const q = (state.staffSearch || '').trim().toLowerCase();
+  const roleOrder = { admin: 0, subadmin: 1, lead: 2, manager: 2, member: 3, viewer: 4 };
+  const groups = state.staffTeamFilter === 'all'
+    ? teamOrder.filter((t) => t.key !== 'all')
+    : teamOrder.filter((t) => t.key === state.staffTeamFilter);
+
+  const sections = [];
+  for (const grp of groups) {
+    const members = activeStaff
+      .filter((s) => (s.team || 'none') === grp.key)
+      .filter((s) => !q || `${s.name || ''} ${s.email || ''}`.toLowerCase().includes(q))
+      .sort((a, b) => {
+        const rw = (roleOrder[a.role] ?? 9) - (roleOrder[b.role] ?? 9);
+        if (rw !== 0) return rw;
+        return String(a.name || '').localeCompare(String(b.name || ''), 'ko');
+      });
+    if (members.length === 0) continue;
+
+    const tm = TEAM_META[grp.key] || TEAM_META.none;
+    const rowsHtml = members.map((s) => {
+      const email = String(s.email || '').toLowerCase();
+      const flags = getMemberCreativeFlags(s);
+      const baseRoleLabel = ROLE_LABELS[s.role] || s.role;
+      const isTargetSuperAdmin = s.role === 'admin';
+      const crRoleLabel = isTargetSuperAdmin
+        ? '총괄 관리자'
+        : flags.isCreativeLead
+          ? '크리팀장'
+          : (flags.isDesign || flags.isVideo)
+            ? '크리팀 담당자'
+            : '타팀 열람·요청자';
+
+      return `
+        <div class="staff-toggle-row">
+          <div class="staff-toggle-info">
+            <span class="uc-team ${tm.cls}">${esc(tm.label)}</span>
+            <strong>${esc(s.name)}</strong>
+            <span class="badge badge-info">${esc(baseRoleLabel)}</span>
+            <span class="badge ${isTargetSuperAdmin || flags.isCreativeLead ? 'badge-artist' : (flags.isDesign || flags.isVideo) ? 'badge-ok' : 'badge-info'}">${crRoleLabel}</span>
+            <span style="font-size:11.5px;color:var(--muted);">${esc(email)}</span>
+          </div>
+          <div class="staff-toggle-controls">
+            ${isTargetSuperAdmin ? '<span style="font-size:11.5px;color:var(--muted);font-weight:700;">전체 권한 보유</span>' : `
+              <button type="button" class="toggle-chip is-design ${flags.isDesign ? 'is-on' : ''}" data-toggle-part="${esc(email)}__isDesign">
+                <span>디자인</span><span class="tc-track"></span>
+              </button>
+              <button type="button" class="toggle-chip ${flags.isVideo ? 'is-on' : ''}" data-toggle-part="${esc(email)}__isVideo">
+                <span>영상</span><span class="tc-track"></span>
+              </button>
+              ${isSuperAdmin ? `
+                <button type="button" class="toggle-chip is-lead ${flags.isCreativeLead ? 'is-on' : ''}" data-toggle-part="${esc(email)}__isCreativeLead">
+                  <span>크리 팀장</span><span class="tc-track"></span>
+                </button>
+              ` : ''}
+            `}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    sections.push(`
+      <div class="team-section-group">
+        <div class="team-section-head">
           <span class="uc-team ${tm.cls}">${esc(tm.label)}</span>
-          <strong>${esc(s.name)}</strong>
-          <span style="font-size:11.5px;color:var(--muted);">${esc(email)}</span>
-          <span class="badge ${flags.isCreativeLead ? 'badge-artist' : (flags.isDesign || flags.isVideo) ? 'badge-ok' : 'badge-info'}">${roleDesc}</span>
+          <span style="color:var(--muted);font-size:12px;">${members.length}명</span>
         </div>
-        <div class="staff-toggle-controls">
-          <button type="button" class="toggle-chip is-design ${flags.isDesign ? 'is-on' : ''}" data-toggle-part="${esc(email)}__isDesign">
-            <span>디자인</span><span class="tc-track"></span>
-          </button>
-          <button type="button" class="toggle-chip ${flags.isVideo ? 'is-on' : ''}" data-toggle-part="${esc(email)}__isVideo">
-            <span>영상</span><span class="tc-track"></span>
-          </button>
-          ${isSuperAdmin ? `
-            <button type="button" class="toggle-chip is-lead ${flags.isCreativeLead ? 'is-on' : ''}" data-toggle-part="${esc(email)}__isCreativeLead">
-              <span>크리 팀장</span><span class="tc-track"></span>
-            </button>
-          ` : ''}
-        </div>
+        <div class="staff-toggle-list">${rowsHtml}</div>
       </div>
-    `;
-  }).join('');
+    `);
+  }
+
+  $('creativeStaffToggleList').innerHTML = sections.length > 0
+    ? sections.join('')
+    : '<div class="grouped-empty-state">조건에 맞는 직원이 없습니다.</div>';
 }
 
 export function bindBoardsEvents() {
@@ -397,11 +457,86 @@ export function bindBoardsEvents() {
     showToast(`${staff.name} 님 설정이 저장되었습니다.`);
   });
 
-  // 시트 예시 데이터 불러오기
-  $('btnSeedSampleData')?.addEventListener('click', async () => {
-    const ok = await showAppConfirm('2026.12 프로젝트 플랜 시트 양식의 예시 프로젝트 5건과 작업을 불러올까요?', { okText: '불러오기' });
+  // 팀 필터 칩 & 검색창
+  $('teamFilterChips')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-cr-team-filter]');
+    if (!btn) return;
+    state.staffTeamFilter = btn.dataset.crTeamFilter || 'all';
+    renderTeamSettingsTab();
+  });
+  $('teamStaffSearch')?.addEventListener('input', (e) => {
+    state.staffSearch = e.target.value;
+    renderTeamSettingsTab();
+  });
+
+  // 실제 구글 시트(2026.12~2027) 전체 데이터 1클릭 이식
+  $('btnImportRealSheet')?.addEventListener('click', async () => {
+    const ok = await showAppConfirm(
+      '[MPMGMUSIC] 2027 Project Plan - Design 시트의 실제 데이터를 일괄 이식할까요?\n\n• 윤주·정근·선호 실제 프로젝트 26건 및 2026.12 업무 54건\n• 주간 비고 · 팀일정 · 연차/대체휴무 · 피드백 댓글\n• 요청업무 5건 및 2027 연간 로드맵',
+      { okText: '실제 데이터 이식' }
+    );
     if (!ok) return;
-    await seedCreativeSheetSample();
-    showToast('시트 기본 예시가 캘린더에 반영되었습니다.');
+    const btn = $('btnImportRealSheet');
+    if (btn) btn.disabled = true;
+    try {
+      const res = await importRealDesignSheetData();
+      state.anchorDate = '2026-12-14';
+      state.mobileSelectedDate = '2026-12-22';
+      state.rangeMode = '1m';
+      ensureCreativeTasksCoverDate('2026-12-14');
+      showToast(`시트 실제 데이터 이식 완료! (프로젝트 ${res.projects} · 작업 ${res.tasks} · 요청 ${res.requests})`);
+    } catch (err) {
+      showToast(`이식 실패: ${err?.message || 'Firestore 규칙을 확인해 주세요.'}`, 'danger', 4500);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
+
+  // 시트 복사·붙여넣기 가져오기 모달
+  let parsedSheetCache = null;
+  const refreshSheetPreview = () => {
+    const raw = $('siPasteText')?.value || '';
+    const ym = $('siYearMonth')?.value || '2027-01';
+    const part = $('siDefaultPart')?.value || 'design';
+    const box = $('siPreviewBox');
+    const commitBtn = $('btnCommitSiPaste');
+    if (!raw.trim()) {
+      parsedSheetCache = null;
+      box?.classList.add('hidden');
+      if (commitBtn) commitBtn.disabled = true;
+      return;
+    }
+    const parsed = parseCreativeSheetTsv(raw, ym, part);
+    parsedSheetCache = parsed;
+    box?.classList.remove('hidden');
+    if (parsed.ok) {
+      const assignees = Array.from(new Set(parsed.projects.map((p) => p.assignee))).join(', ');
+      box.innerHTML = `<strong>인식 성공:</strong> 담당자 [${esc(assignees)}] · 프로젝트 <strong>${parsed.projects.length}건</strong> · 일자별 작업 <strong>${parsed.tasks.length}건</strong>`;
+      if (commitBtn) commitBtn.disabled = false;
+    } else {
+      box.innerHTML = `<span style="color:var(--danger);font-weight:700;">${esc(parsed.error)}</span>`;
+      if (commitBtn) commitBtn.disabled = true;
+    }
+  };
+
+  $('btnOpenSheetPasteModal')?.addEventListener('click', () => {
+    $('siYearMonth').value = state.anchorDate.slice(0, 7) || '2027-01';
+    $('siPasteText').value = '';
+    refreshSheetPreview();
+    openModal('sheetImportModal');
+  });
+  $('siPasteText')?.addEventListener('input', refreshSheetPreview);
+  $('siYearMonth')?.addEventListener('change', refreshSheetPreview);
+  $('siDefaultPart')?.addEventListener('change', refreshSheetPreview);
+  $('btnClearSiPaste')?.addEventListener('click', () => {
+    $('siPasteText').value = '';
+    refreshSheetPreview();
+  });
+  $('sheetImportForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!parsedSheetCache?.ok) return;
+    await commitParsedSheetImport(parsedSheetCache);
+    closeModal('sheetImportModal');
+    showToast(`시트 데이터 ${parsedSheetCache.projects.length}개 프로젝트 · ${parsedSheetCache.tasks.length}건 작업이 이식되었습니다.`);
   });
 }

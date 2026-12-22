@@ -12,7 +12,7 @@ import {
   state,
   updateDoc,
   writeBatch,
-} from './firebase-state.js?v=1';
+} from './firebase-state.js?v=2';
 import {
   esc,
   formatShortDate,
@@ -27,8 +27,8 @@ import {
   safeDocId,
   shiftDateStr,
   showToast,
-} from './utils.js?v=1';
-import { closeModal, openModal, openTaskModal, showAppConfirm } from './modals.js?v=1';
+} from './utils.js?v=2';
+import { closeModal, openModal, openTaskModal, showAppConfirm } from './modals.js?v=2';
 
 const NOTIF_DOCK_COLLAPSED_KEY = 'mpmg_creative_notif_dock_collapsed_v1';
 const DAILY_BRIEFING_KEY_PREFIX = 'mpmg_creative_10am_briefing_v1_';
@@ -197,7 +197,7 @@ export async function sendCreativeInAppNotif({ emails, title, body, tag = 'creat
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         emails: cleanEmails,
-        title: `[크리에이티브] ${title}`,
+        title: `[크리팀] ${title}`,
         body,
         tag: `cr-${tag}`,
         scheduleId: taskId,

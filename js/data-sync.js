@@ -15,15 +15,15 @@ import {
   updateDoc,
   where,
   writeBatch,
-} from './firebase-state.js?v=1';
+} from './firebase-state.js?v=2';
 import {
   getCreativeMembers,
   getEffectiveUser,
   getTodayKstStr,
   shiftDateStr,
   showToast,
-} from './utils.js?v=1';
-import { startCreativeNotifListener, stopCreativeNotifListener } from './notifications.js?v=1';
+} from './utils.js?v=2';
+import { startCreativeNotifListener, stopCreativeNotifListener } from './notifications.js?v=2';
 
 let renderCallback = null;
 let renderFrame = 0;
@@ -343,58 +343,404 @@ export async function ensureRoadmapYearInitialized(year) {
   await setDoc(doc(db, 'app_settings', 'creative_roadmap'), { byYear, updatedAtMs: Date.now() }, { merge: true });
 }
 
-// 시트 양식 기본 예시 데이터 1클릭 시드 (테스트 및 빠른 온보딩용)
-export async function seedCreativeSheetSample() {
-  const members = getCreativeMembers();
-  const m1 = members[0]?.name || '윤주';
-  const m2 = members[1]?.name || m1;
-  const m3 = members[2]?.name || m1;
-  const today = getTodayKstStr();
-  const d1 = shiftDateStr(today, 1);
-  const d2 = shiftDateStr(today, 2);
-  const d3 = shiftDateStr(today, 3);
+// =========================================================
+// [v2] 실제 구글 시트 ([MPMGMUSIC] 2027 Project Plan - Design) 데이터 일괄 이식
+// =========================================================
+function resolveStaffRealName(shortName) {
+  const clean = String(shortName || '').trim();
+  if (!clean) return '';
+  const list = (state.staffList || []).filter((s) => s && s.active !== false);
+  const exact = list.find((s) => s.name === clean);
+  if (exact) return exact.name;
+  const ends = list.find((s) => String(s.name || '').endsWith(clean));
+  if (ends) return ends.name;
+  const inc = list.find((s) => String(s.name || '').includes(clean));
+  return inc ? inc.name : clean;
+}
+
+function findStaffEmailByRealName(name) {
+  const hit = (state.staffList || []).find((s) => s && s.active !== false && s.name === name && s.email);
+  return hit ? String(hit.email).toLowerCase() : '';
+}
+
+export async function importRealDesignSheetData() {
+  const nYoonju = resolveStaffRealName('윤주');
+  const nJeonggeun = resolveStaffRealName('정근');
+  const nSunho = resolveStaffRealName('선호');
   const now = Date.now();
   const batch = writeBatch(db);
 
-  const sampleProjects = [
-    { id: 'seed_p1', assignee: m1, category: '솔루션스', part: 'design', title: "콘서트 'Hyperscope'", weeklyNotes: { [shiftDateStr(today, -(new Date(`${today}T00:00:00+09:00`).getDay() === 0 ? 6 : new Date(`${today}T00:00:00+09:00`).getDay() - 1))]: '- MD 티셔츠 (~월말)\n- 현장제작물 (LED 백릿, 현수막, POP)' }, sortOrder: 1 },
-    { id: 'seed_p2', assignee: m1, category: '라쿠나', part: 'design', title: "콘서트 'dream: anemoia'", weeklyNotes: {}, sortOrder: 2 },
-    { id: 'seed_p3', assignee: m2, category: '터치드', part: 'design', title: 'HIGHLIGHT V', weeklyNotes: {}, sortOrder: 3 },
-    { id: 'seed_p4', assignee: m2, category: '소란', part: 'video', title: 'SSCC2027 티저·현장 영상', weeklyNotes: {}, sortOrder: 4 },
-    { id: 'seed_p5', assignee: m3, category: '쏜애플', part: 'design', title: "콘서트 '디오라마'", weeklyNotes: {}, sortOrder: 5 },
-  ];
-
-  for (const p of sampleProjects) {
-    const { id, ...rest } = p;
-    batch.set(doc(db, 'creative_projects', id), { ...rest, createdAtMs: now, updatedAtMs: now });
+  // 1) 매칭된 디자인 담당자 3인의 디자인 토글 자동 ON (기존 설정 보존)
+  const nextMembers = { ...(state.creativeConfig?.members || {}) };
+  for (const [shortKey, realName] of [['윤주', nYoonju], ['정근', nJeonggeun], ['선호', nSunho]]) {
+    const em = findStaffEmailByRealName(realName);
+    if (em) {
+      const prev = nextMembers[em] || {};
+      nextMembers[em] = {
+        isDesign: true,
+        isVideo: Boolean(prev.isVideo),
+        isCreativeLead: Boolean(prev.isCreativeLead) || shortKey === '선호',
+      };
+    }
   }
-
-  const sampleTasks = [
-    { id: 'seed_t1', projectId: 'seed_p1', assignee: m1, part: 'design', category: '솔루션스', date: today, dueDate: d2, text: 'MD 티셔츠 디자인 2차 시안 공유', status: 'shared', tags: ['MD', '시안'], isDeadline: false },
-    { id: 'seed_t2', projectId: 'seed_p2', assignee: m1, part: 'design', category: '라쿠나', date: d1, dueDate: d1, text: '포스터 최종 마감 및 발주', status: 'confirm', tags: ['발주', '최종마감'], isDeadline: true },
-    { id: 'seed_t3', projectId: 'seed_p3', assignee: m2, part: 'design', category: '터치드', date: today, dueDate: d3, text: '핀버튼 · 현장제작물 디자인', status: 'working', tags: ['현장제작물'], isDeadline: false },
-    { id: 'seed_t4', projectId: 'seed_p4', assignee: m2, part: 'video', category: '소란', date: d2, dueDate: d2, text: '티저 1차 컷편집 · 색보정 공유', status: 'working', tags: ['편집', '티저'], isDeadline: true },
-    { id: 'seed_t5', projectId: 'seed_p5', assignee: m3, part: 'design', category: '쏜애플', date: today, dueDate: d1, text: '포토매틱 프레임 · 스티커 2종 발주', status: 'order', tags: ['발주'], isDeadline: true },
-  ];
-
-  for (const t of sampleTasks) {
-    const { id, ...rest } = t;
-    batch.set(doc(db, 'creative_tasks', id), { ...rest, comments: [], createdAtMs: now, updatedAtMs: now });
-  }
-
   batch.set(
-    doc(db, 'app_settings', 'creative_calendar_meta'),
+    doc(db, 'app_settings', 'creative_config'),
     {
-      teamEvents: {
-        ...(state.teamEvents || {}),
-        [today]: '16:00 크리에이티브팀 주간 회의',
-        [d2]: '15:00 MPMG WEEK 2027 회의',
-      },
-      leaves: state.leaves || {},
+      members: nextMembers,
+      notice: '*공지사항* 2026.12~2027 디자인 프로젝트 플랜 시트 연동 완료 · 셀 클릭 즉시 수정',
       updatedAtMs: now,
     },
     { merge: true }
   );
 
+  // 2) 실제 시트 프로젝트 행 (윤주 7 + 정근 11 + 선호 8 = 26개 실제 행)
+  const projects = [
+    // 윤주
+    {
+      id: 'sh_p_yj_sol', assignee: nYoonju, category: '솔루션스', part: 'design', title: "콘서트 'Hyperscope'", sortOrder: 1,
+      weeklyNotes: {
+        '2026-12-07': '- MD 티셔츠 (~12월 말)',
+        '2026-12-14': 'MD 티셔츠 (~12월 말)\n현장제작물 (LED 백릿, 현수막, POP) 제작 필요',
+      },
+    },
+    {
+      id: 'sh_p_yj_lcn', assignee: nYoonju, category: '라쿠나', part: 'design', title: "콘서트 'dream: anemoia'", sortOrder: 2,
+      weeklyNotes: {
+        '2026-12-14': '아트워크 촬영: 12/21 오후 3시 라운지M (w/강산M)',
+      },
+    },
+    {
+      id: 'sh_p_yj_vis', assignee: nYoonju, category: 'VISION', part: 'design', title: 'VISION TAIPEI, TOKYO', sortOrder: 3,
+      weeklyNotes: {
+        '2026-12-07': '- 홍보키트 포장용 스티커 (~12/17)\n- 홍보키트 수첩 (~12/17)\n- 홍보키트 볼펜 (~12/17)',
+        '2026-12-14': '타이페이/도쿄 - 타임테이블 이미지 제작 필요\n관계자 배포용 실물 초대장 제작 필요',
+      },
+    },
+    { id: 'sh_p_yj_wk', assignee: nYoonju, category: 'WEEK', part: 'design', title: 'MPMGWEEK2027', sortOrder: 4, weeklyNotes: {} },
+    { id: 'sh_p_yj_vn', assignee: nYoonju, category: '바이닐', part: 'design', title: '명절 선물 상자', sortOrder: 5, weeklyNotes: {} },
+    { id: 'sh_p_yj_re', assignee: nYoonju, category: '기타', part: 'design', title: '재발주(Lacuna)', sortOrder: 6, weeklyNotes: {} },
+    { id: 'sh_p_yj_etc', assignee: nYoonju, category: '기타', part: 'design', title: '안전교육 · 카다판 · 회의록', sortOrder: 7, weeklyNotes: {} },
+
+    // 정근
+    {
+      id: 'sh_p_jg_tcd', assignee: nJeonggeun, category: '터치드', part: 'design', title: 'HIGHLIGHT V', sortOrder: 11,
+      weeklyNotes: {
+        '2026-12-07': 'POP, X배너, 리카르도 배너 등 제작 필요',
+        '2026-12-14': '핀버튼, X배너 제작 필요',
+      },
+    },
+    {
+      id: 'sh_p_jg_imz', assignee: nJeonggeun, category: '임지우', part: 'design', title: "You're Invited", sortOrder: 12,
+      weeklyNotes: { '2026-12-07': 'POP, 리카르도 배너 제작 필요' },
+    },
+    { id: 'sh_p_jg_srn', assignee: nJeonggeun, category: '소란', part: 'design', title: 'SSCC2027 / 멘트페스타 v.1', sortOrder: 13, weeklyNotes: {} },
+    { id: 'sh_p_jg_srn2', assignee: nJeonggeun, category: '소란', part: 'design', title: '슬로건 리뉴얼', sortOrder: 14, weeklyNotes: {} },
+    {
+      id: 'sh_p_jg_min', assignee: nJeonggeun, category: '내한', part: 'design', title: '미나미', sortOrder: 15,
+      weeklyNotes: { '2026-12-07': 'POP, 외벽현수막, 포토월 제작 필요' },
+    },
+    {
+      id: 'sh_p_jg_qtt', assignee: nJeonggeun, category: '바이닐', part: 'design', title: 'Q the trumpet / RLM Vol.32', sortOrder: 16,
+      weeklyNotes: { '2026-12-07': '스티커 제작 필요', '2026-12-14': '스티커 제작 필요 · 오탈자 컨펌 대기' },
+    },
+    { id: 'sh_p_jg_rl', assignee: nJeonggeun, category: '레코드라운지', part: 'design', title: '카다판 게시물', sortOrder: 17, weeklyNotes: {} },
+    { id: 'sh_p_jg_wk', assignee: nJeonggeun, category: 'WEEK', part: 'design', title: 'MPMGWEEK2027', sortOrder: 18, weeklyNotes: {} },
+    { id: 'sh_p_jg_surl', assignee: nJeonggeun, category: '기타', part: 'design', title: '재발주(SURL)', sortOrder: 19, weeklyNotes: {} },
+    { id: 'sh_p_jg_web', assignee: nJeonggeun, category: '기타', part: 'design', title: 'MPMG CREATIVE WEB / MPMG WEB', sortOrder: 20, weeklyNotes: {} },
+    { id: 'sh_p_jg_cal', assignee: nJeonggeun, category: '기타', part: 'design', title: '캘린더 시트 · 카다판 부스 · EPK', sortOrder: 21, weeklyNotes: {} },
+
+    // 선호
+    {
+      id: 'sh_p_sh_thap', assignee: nSunho, category: '쏜애플', part: 'design', title: "콘서트 '디오라마'", sortOrder: 31,
+      weeklyNotes: { '2026-12-14': '차주 현장제작물 진행 (12/29 드림애드)\n포토매틱 프레임 시안 (12/22)' },
+    },
+    { id: 'sh_p_sh_sol', assignee: nSunho, category: '솔루션스', part: 'design', title: "정규 '문명'", sortOrder: 32, weeklyNotes: {} },
+    { id: 'sh_p_sh_tcd', assignee: nSunho, category: '터치드', part: 'design', title: 'HIGHLIGHT V - 스카프', sortOrder: 33, weeklyNotes: {} },
+    { id: 'sh_p_sh_int', assignee: nSunho, category: '내한', part: 'design', title: '셰본X쏜애플', sortOrder: 34, weeklyNotes: {} },
+    { id: 'sh_p_sh_ft', assignee: nSunho, category: '바이닐', part: 'design', title: 'FT아일랜드', sortOrder: 35, weeklyNotes: {} },
+    { id: 'sh_p_sh_ydb', assignee: nSunho, category: '바이닐', part: 'design', title: '유다빈밴드', sortOrder: 36, weeklyNotes: {} },
+    { id: 'sh_p_sh_etc', assignee: nSunho, category: '기타', part: 'design', title: '신보교체 · 명함 · 공홈가이드 · 카다판', sortOrder: 37, weeklyNotes: {} },
+    { id: 'sh_p_sh_ops', assignee: nSunho, category: '기타', part: 'design', title: '팀운영 · 회의일정', sortOrder: 38, weeklyNotes: {} },
+  ];
+
+  for (const p of projects) {
+    const { id, ...rest } = p;
+    batch.set(doc(db, 'creative_projects', id), { ...rest, createdAtMs: now, updatedAtMs: now });
+  }
+
+  // 3) 실제 2026.12 일자별 업무 & 시트 댓글 이식
+  const cmt = (author, text, iso) => ({
+    author,
+    email: '',
+    text,
+    createdAtMs: new Date(iso).getTime(),
+  });
+
+  const tasks = [
+    // 윤주 — 솔루션스 콘서트 'Hyperscope'
+    { id: 'sh_t_01', projectId: 'sh_p_yj_sol', assignee: nYoonju, part: 'design', category: '솔루션스', date: '2026-12-09', text: '홍보용 투명 포토카드 디자인 공유 후 컨펌 완료\nMD 티셔츠 그래픽 디자인 · 머플러 최종확인', status: 'done', tags: ['MD', '시안'], isDeadline: false, comments: [cmt(nYoonju, '오늘 전달 예정', '2026-12-09T08:13:08Z')] },
+    { id: 'sh_t_02', projectId: 'sh_p_yj_sol', assignee: nYoonju, part: 'design', category: '솔루션스', date: '2026-12-10', text: '홍보용 투명 포토카드 발주', status: 'order', tags: ['발주'], isDeadline: true, comments: [] },
+    { id: 'sh_t_03', projectId: 'sh_p_yj_sol', assignee: nYoonju, part: 'design', category: '솔루션스', date: '2026-12-11', text: 'MD 티셔츠 그래픽 디자인', status: 'working', tags: ['MD'], isDeadline: false, comments: [] },
+    { id: 'sh_t_04', projectId: 'sh_p_yj_sol', assignee: nYoonju, part: 'design', category: '솔루션스', date: '2026-12-14', text: 'MD 라이트 키링 헤더택 수령완료\n투명 포카 출고일 조정', status: 'done', tags: ['MD'], isDeadline: false, comments: [] },
+    { id: 'sh_t_05', projectId: 'sh_p_yj_sol', assignee: nYoonju, part: 'design', category: '솔루션스', date: '2026-12-15', text: 'MD 티셔츠 디자인', status: 'working', tags: ['MD'], isDeadline: false, comments: [] },
+    { id: 'sh_t_06', projectId: 'sh_p_yj_sol', assignee: nYoonju, part: 'design', category: '솔루션스', date: '2026-12-16', text: 'MD 티셔츠 디자인 시안 공유', status: 'shared', tags: ['MD', '시안'], isDeadline: false, comments: [] },
+    { id: 'sh_t_07', projectId: 'sh_p_yj_sol', assignee: nYoonju, part: 'design', category: '솔루션스', date: '2026-12-17', text: 'MD 티셔츠 디자인 디벨롭', status: 'working', tags: ['MD'], isDeadline: false, comments: [] },
+    { id: 'sh_t_08', projectId: 'sh_p_yj_sol', assignee: nYoonju, part: 'design', category: '솔루션스', date: '2026-12-18', text: 'MD 티셔츠 디자인 디벨롭', status: 'working', tags: ['MD'], isDeadline: false, comments: [] },
+    { id: 'sh_t_09', projectId: 'sh_p_yj_sol', assignee: nYoonju, part: 'design', category: '솔루션스', date: '2026-12-21', text: 'MD 티셔츠 디자인 디벨롭\n솔루션스 MD 상세 이미지 촬영', status: 'working', tags: ['MD', '촬영'], isDeadline: false, comments: [] },
+    { id: 'sh_t_10', projectId: 'sh_p_yj_sol', assignee: nYoonju, part: 'design', category: '솔루션스', date: '2026-12-22', dueDate: '2026-12-31', text: 'MD 티셔츠 디자인 2차 공유\n플라이어 추가발주', status: 'shared', tags: ['MD', '발주'], isDeadline: false, comments: [] },
+
+    // 윤주 — 라쿠나 콘서트 'dream: anemoia'
+    { id: 'sh_t_11', projectId: 'sh_p_yj_lcn', assignee: nYoonju, part: 'design', category: '라쿠나', date: '2026-12-09', text: '레퍼런스 서치 / 컨셉 논의 · 1차 기획안 작업', status: 'plan', tags: ['시안'], isDeadline: false, comments: [cmt(nYoonju, '공연의 컨셉이 정해진것이 없음...', '2026-12-09T08:14:04Z')] },
+    { id: 'sh_t_12', projectId: 'sh_p_yj_lcn', assignee: nYoonju, part: 'design', category: '라쿠나', date: '2026-12-10', text: '1차 기획안 작업', status: 'working', tags: [], isDeadline: false, comments: [] },
+    { id: 'sh_t_13', projectId: 'sh_p_yj_lcn', assignee: nYoonju, part: 'design', category: '라쿠나', date: '2026-12-11', text: '1차 기획안 공유', status: 'shared', tags: ['시안'], isDeadline: false, comments: [] },
+    { id: 'sh_t_14', projectId: 'sh_p_yj_lcn', assignee: nYoonju, part: 'design', category: '라쿠나', date: '2026-12-14', text: '아트워크 제작 계획 디벨롭·공유 · 재료 구매', status: 'working', tags: [], isDeadline: false, comments: [] },
+    { id: 'sh_t_15', projectId: 'sh_p_yj_lcn', assignee: nYoonju, part: 'design', category: '라쿠나', date: '2026-12-15', text: '아트워크 (집) 전개도 제작', status: 'working', tags: [], isDeadline: false, comments: [] },
+    { id: 'sh_t_16', projectId: 'sh_p_yj_lcn', assignee: nYoonju, part: 'design', category: '라쿠나', date: '2026-12-16', text: '*인더페이퍼 직출 · 종이구매, 인쇄물 제작 · 아트워크 제작', status: 'working', tags: [], isDeadline: false, comments: [] },
+    { id: 'sh_t_17', projectId: 'sh_p_yj_lcn', assignee: nYoonju, part: 'design', category: '라쿠나', date: '2026-12-17', text: '아트워크 제작 · 촬영용 트리전구 구매', status: 'working', tags: [], isDeadline: false, comments: [] },
+    { id: 'sh_t_18', projectId: 'sh_p_yj_lcn', assignee: nYoonju, part: 'design', category: '라쿠나', date: '2026-12-18', text: '아트워크 제작 · 전체 미니어쳐 제작 · 추가 물품 구매', status: 'working', tags: [], isDeadline: false, comments: [] },
+    { id: 'sh_t_19', projectId: 'sh_p_yj_lcn', assignee: nYoonju, part: 'design', category: '라쿠나', date: '2026-12-20', text: '전체 미니어쳐 완성', status: 'done', tags: [], isDeadline: false, comments: [] },
+    { id: 'sh_t_20', projectId: 'sh_p_yj_lcn', assignee: nYoonju, part: 'design', category: '라쿠나', date: '2026-12-21', text: '15:00 포스터 아트워크 촬영 · 사진 셀렉 / 보정', status: 'working', tags: ['촬영'], isDeadline: false, comments: [] },
+    { id: 'sh_t_21', projectId: 'sh_p_yj_lcn', assignee: nYoonju, part: 'design', category: '라쿠나', date: '2026-12-22', text: '포스터 디자인', status: 'working', tags: ['시안'], isDeadline: false, comments: [] },
+    { id: 'sh_t_22', projectId: 'sh_p_yj_lcn', assignee: nYoonju, part: 'design', category: '라쿠나', date: '2026-12-23', dueDate: '2026-12-24', text: '포스터 1차 시안 공유 · 포스터 디벨롭', status: 'shared', tags: ['시안'], isDeadline: false, comments: [] },
+    { id: 'sh_t_23', projectId: 'sh_p_yj_lcn', assignee: nYoonju, part: 'design', category: '라쿠나', date: '2026-12-24', dueDate: '2026-12-24', text: '포스터 최종 마감', status: 'confirm', tags: ['최종마감', '발주'], isDeadline: true, comments: [] },
+
+    // 윤주 — VISION / WEEK / 바이닐 / 기타
+    { id: 'sh_t_24', projectId: 'sh_p_yj_vis', assignee: nYoonju, part: 'design', category: 'VISION', date: '2026-12-14', dueDate: '2026-12-17', text: '홍보키트 수첩·볼펜 디자인 진행 후 공유', status: 'shared', tags: ['시안'], isDeadline: false, comments: [] },
+    { id: 'sh_t_25', projectId: 'sh_p_yj_vis', assignee: nYoonju, part: 'design', category: 'VISION', date: '2026-12-15', text: '홍보키트 볼펜 발주파일 공유 · TCG 수령', status: 'order', tags: ['발주'], isDeadline: false, comments: [] },
+    { id: 'sh_t_26', projectId: 'sh_p_yj_vis', assignee: nYoonju, part: 'design', category: 'VISION', date: '2026-12-17', dueDate: '2026-12-17', text: '홍보키트 스티커 시안 공유 · 수첩 제작 파일 공유', status: 'shared', tags: ['발주'], isDeadline: true, comments: [] },
+    { id: 'sh_t_27', projectId: 'sh_p_yj_vis', assignee: nYoonju, part: 'design', category: 'VISION', date: '2026-12-18', text: '홍보키트 스티커 발주', status: 'order', tags: ['발주'], isDeadline: true, comments: [] },
+    { id: 'sh_t_28', projectId: 'sh_p_yj_vis', assignee: nYoonju, part: 'design', category: 'VISION', date: '2026-12-22', text: '도쿄/타이페이 타임테이블 이미지 작업', status: 'working', tags: ['시안'], isDeadline: false, comments: [] },
+    { id: 'sh_t_29', projectId: 'sh_p_yj_vis', assignee: nYoonju, part: 'design', category: 'VISION', date: '2026-12-23', text: '15:00 VISION 회의', status: 'working', tags: [], isDeadline: false, comments: [] },
+    { id: 'sh_t_30', projectId: 'sh_p_yj_wk', assignee: nYoonju, part: 'design', category: 'WEEK', date: '2026-12-16', text: 'WEEK 키비주얼 에셋 디벨롭', status: 'working', tags: ['시안'], isDeadline: false, comments: [] },
+    { id: 'sh_t_31', projectId: 'sh_p_yj_wk', assignee: nYoonju, part: 'design', category: 'WEEK', date: '2026-12-17', text: '에셋 공유, WEEK 회의 준비 · 15:00 회의', status: 'shared', tags: [], isDeadline: false, comments: [] },
+    { id: 'sh_t_32', projectId: 'sh_p_yj_wk', assignee: nYoonju, part: 'design', category: 'WEEK', date: '2026-12-22', text: '17:00 회의 w/ 콘마팀', status: 'working', tags: [], isDeadline: false, comments: [] },
+    { id: 'sh_t_33', projectId: 'sh_p_yj_vn', assignee: nYoonju, part: 'design', category: '바이닐', date: '2026-12-21', dueDate: '2026-12-31', text: '명절 선물 상자 레퍼런스 서치', status: 'plan', tags: ['바이닐'], isDeadline: false, comments: [] },
+    { id: 'sh_t_34', projectId: 'sh_p_yj_vn', assignee: nYoonju, part: 'design', category: '바이닐', date: '2026-12-22', dueDate: '2026-12-31', text: '명절 선물 상자 디자인', status: 'working', tags: ['바이닐', '시안'], isDeadline: false, comments: [] },
+    { id: 'sh_t_35', projectId: 'sh_p_yj_etc', assignee: nYoonju, part: 'design', category: '기타', date: '2026-12-21', text: '카다판 제작물 (스티커) 디자인', status: 'working', tags: ['현장제작물'], isDeadline: false, comments: [] },
+    { id: 'sh_t_36', projectId: 'sh_p_yj_etc', assignee: nYoonju, part: 'design', category: '기타', date: '2026-12-22', text: '카다판 제작물 발주', status: 'order', tags: ['발주'], isDeadline: true, comments: [] },
+
+    // 정근 — 주요 실제 프로젝트 업무 + 시트 댓글
+    { id: 'sh_t_37', projectId: 'sh_p_jg_tcd', assignee: nJeonggeun, part: 'design', category: '터치드', date: '2026-12-17', text: '아티스트와 함께 반다나 샘플 확인 · 수정', status: 'confirm', tags: ['MD'], isDeadline: false, comments: [cmt(nJeonggeun, '색대비 더 강하게', '2026-12-17T08:41:01Z')] },
+    { id: 'sh_t_38', projectId: 'sh_p_jg_tcd', assignee: nJeonggeun, part: 'design', category: '터치드', date: '2026-12-22', text: '핀버튼 · 현장제작물 디자인', status: 'working', tags: ['현장제작물', 'MD'], isDeadline: false, comments: [] },
+    { id: 'sh_t_39', projectId: 'sh_p_jg_imz', assignee: nJeonggeun, part: 'design', category: '임지우', date: '2026-12-14', text: '어드벤트 캘린더 발주 및 결재문서 상신', status: 'order', tags: ['발주'], isDeadline: true, comments: [cmt(nJeonggeun, '포스터 두 장 겹치는 방식으로 제작하기로 다시 번복되었습니다.', '2026-12-14T05:35:28Z')] },
+    { id: 'sh_t_40', projectId: 'sh_p_jg_imz', assignee: nJeonggeun, part: 'design', category: '임지우', date: '2026-12-23', text: '증정품 엽서 발주 · 무대 LED 이미지 공유', status: 'order', tags: ['발주', '현장제작물'], isDeadline: true, comments: [] },
+    { id: 'sh_t_41', projectId: 'sh_p_jg_srn', assignee: nJeonggeun, part: 'design', category: '소란', date: '2026-12-18', text: 'SSCC2027 KV 컨펌완료 · 포스터 이미지 공유', status: 'shared', tags: ['시안'], isDeadline: false, comments: [cmt(nJeonggeun, 'WWDC 컨셉으로 변경 · 검은색 메인, 흰색 서브로 둘 다 사용', '2026-12-18T08:32:20Z')] },
+    { id: 'sh_t_42', projectId: 'sh_p_jg_srn', assignee: nJeonggeun, part: 'design', category: '소란', date: '2026-12-23', text: 'SSCC2027 상세페이지 작업', status: 'working', tags: ['시안'], isDeadline: false, comments: [] },
+    { id: 'sh_t_43', projectId: 'sh_p_jg_qtt', assignee: nJeonggeun, part: 'design', category: '바이닐', date: '2026-12-18', dueDate: '2026-12-24', text: 'QTT 발주파일 작성 · 원고 검수 · 오탈자 컨펌 대기 중', status: 'confirm', tags: ['바이닐', '발주'], isDeadline: true, comments: [cmt(nJeonggeun, '오탈자 아티스트 확인 필요', '2026-12-18T08:32:14Z'), cmt(nJeonggeun, "Q THE TRUMPET, BEEP만 손글씨 다른 스타일 / 라벨 배경 흰색 통일", '2026-12-16T09:37:37Z')] },
+    { id: 'sh_t_44', projectId: 'sh_p_jg_wk', assignee: nJeonggeun, part: 'design', category: 'WEEK', date: '2026-12-22', text: '17:00 회의 w/ 콘마팀 · 티징포스터 제작', status: 'working', tags: ['시안'], isDeadline: false, comments: [] },
+    { id: 'sh_t_45', projectId: 'sh_p_jg_web', assignee: nJeonggeun, part: 'design', category: '기타', date: '2026-12-18', text: 'MPMG CREATIVE WEB 프로토타입 공유 · 피드백 반영', status: 'shared', tags: [], isDeadline: false, comments: [cmt(nJeonggeun, '갤러리 큐레이션 필터 · 컨택트 상단 이동 · 표지 디자인 컨셉 필요', '2026-12-18T01:05:45Z')] },
+    { id: 'sh_t_46', projectId: 'sh_p_jg_cal', assignee: nJeonggeun, part: 'design', category: '기타', date: '2026-12-23', text: '카다판 MPMG 부스 · EPK 작업', status: 'working', tags: ['현장제작물'], isDeadline: false, comments: [] },
+
+    // 선호 — 주요 실제 프로젝트 업무 + 시트 댓글
+    { id: 'sh_t_47', projectId: 'sh_p_sh_thap', assignee: nSunho, part: 'design', category: '쏜애플', date: '2026-12-17', text: '포스터 샘플 수령 · MD 연력 발주파일 준비', status: 'order', tags: ['MD', '발주'], isDeadline: false, comments: [cmt(nSunho, 'PET 출력물 세로 영역 흐림', '2026-12-17T04:47:37Z')] },
+    { id: 'sh_t_48', projectId: 'sh_p_sh_thap', assignee: nSunho, part: 'design', category: '쏜애플', date: '2026-12-22', dueDate: '2026-12-29', text: '스티커 2종 디자인·발주 · 포토매틱 프레임 시안 및 UI전달', status: 'order', tags: ['발주', '현장제작물'], isDeadline: true, comments: [] },
+    { id: 'sh_t_49', projectId: 'sh_p_sh_thap', assignee: nSunho, part: 'design', category: '쏜애플', date: '2026-12-29', dueDate: '2026-12-29', text: '현장 제작물 최종 납품 (드림애드)', status: 'confirm', tags: ['현장제작물', '최종마감'], isDeadline: true, comments: [] },
+    { id: 'sh_t_50', projectId: 'sh_p_sh_sol', assignee: nSunho, part: 'design', category: '솔루션스', date: '2026-12-22', text: "정규 '문명' 비주얼 플랜 제작 · 비주얼 기획안 작성", status: 'working', tags: ['시안'], isDeadline: false, comments: [] },
+    { id: 'sh_t_51', projectId: 'sh_p_sh_tcd', assignee: nSunho, part: 'design', category: '터치드', date: '2026-12-22', text: '스카프 브랜드카드 발주·상신 · 샘플 재수령 및 업체 소통', status: 'order', tags: ['MD', '발주'], isDeadline: false, comments: [] },
+    { id: 'sh_t_52', projectId: 'sh_p_sh_int', assignee: nSunho, part: 'design', category: '내한', date: '2026-12-22', text: '셰본X쏜애플 상세페이지 수정 · 공유', status: 'confirm', tags: ['시안'], isDeadline: false, comments: [cmt(nSunho, '상세, 배리에이션. 내용 대기중', '2026-12-22T06:18:44Z')] },
+    { id: 'sh_t_53', projectId: 'sh_p_sh_ft', assignee: nSunho, part: 'design', category: '바이닐', date: '2026-12-22', text: 'FT아일랜드 바이닐 디자인 피드백 반영 및 전달', status: 'shared', tags: ['바이닐'], isDeadline: false, comments: [] },
+    { id: 'sh_t_54', projectId: 'sh_p_sh_ydb', assignee: nSunho, part: 'design', category: '바이닐', date: '2026-12-23', dueDate: '2027-01-15', text: '유다빈밴드 바이닐 라벨 발주파일 작업 (~1/15)', status: 'working', tags: ['바이닐', '발주'], isDeadline: false, comments: [] },
+  ];
+
+  for (const t of tasks) {
+    const { id, ...rest } = t;
+    batch.set(doc(db, 'creative_tasks', id), { ...rest, createdAtMs: now, updatedAtMs: now });
+  }
+
+  // 4) 실제 팀일정 + 실제 연차·대체휴무 (2026.12 & 2027.01)
+  const mergedTeamEvents = {
+    ...(state.teamEvents || {}),
+    '2026-12-09': '16:00 디자인팀 회의',
+    '2026-12-14': '* 11:00 MAGI 강의 | 라운지M',
+    '2026-12-17': '* 15:00 2027 WEEK 회의\n* 17:00 디자인팀 회의 | 미니파크',
+    '2026-12-18': '* 바이닐 제작파트 회식',
+    '2026-12-22': '* 10:30 12월 타운홀 미팅',
+  };
+  const mergedLeaves = {
+    ...(state.leaves || {}),
+    [`${nYoonju}__2027-01-21`]: '대체휴무',
+    [`${nYoonju}__2027-01-22`]: '연차',
+    [`${nJeonggeun}__2026-12-28`]: '연차',
+    [`${nJeonggeun}__2026-12-31`]: '대체휴무',
+    [`${nSunho}__2026-12-28`]: '대체휴무',
+  };
+  batch.set(
+    doc(db, 'app_settings', 'creative_calendar_meta'),
+    { teamEvents: mergedTeamEvents, leaves: mergedLeaves, updatedAtMs: now },
+    { merge: true }
+  );
+
+  // 5) 실제 요청업무 리스트 5건
+  const reqs = [
+    { id: 'sh_r_1', category: '레코드라운지', part: 'design', title: '명절 선물 상자 디자인', dueDate: '2026-12-31', assignee: nYoonju, status: 'assigned', requesterName: '시트 이식', note: '2026.12 시트 요청업무 (~12/31)' },
+    { id: 'sh_r_2', category: '임지우', part: 'design', title: 'EPK 업데이트', dueDate: '', assignee: nJeonggeun, status: 'assigned', requesterName: '시트 이식', note: '2026.12 시트 요청업무' },
+    { id: 'sh_r_3', category: '내한', part: 'design', title: 'FEU', dueDate: '', assignee: nSunho, status: 'assigned', requesterName: '시트 이식', note: '2026.12 시트 요청업무' },
+    { id: 'sh_r_4', category: '레코드라운지', part: 'design', title: '유다빈밴드 1집 바이닐 리이슈', dueDate: '', assignee: nSunho, status: 'assigned', requesterName: '시트 이식', note: '2026.12 시트 요청업무' },
+    { id: 'sh_r_5', category: '유다빈밴드', part: 'design', title: '유다빈밴드 1집 CD 재발매', dueDate: '', assignee: '', status: 'open', requesterName: '시트 이식', note: '담당자 배정 대기' },
+  ];
+  for (const r of reqs) {
+    const { id, ...rest } = r;
+    batch.set(doc(db, 'creative_requests', id), { ...rest, createdAtMs: now, updatedAtMs: now });
+  }
+
+  // 6) 실제 2027 연간 로드맵 (2027상반기_261130 시트)
+  const roadmap2027 = {
+    rows: [
+      { id: 'rm_2027_1', owner: nYoonju, artist: '솔루션스', cells: { m1: '솔루션스 Hyperscope (1/16-17)', pivot: '하반기 변동 가능성 염두' } },
+      { id: 'rm_2027_2', owner: nJeonggeun, artist: '소란', cells: { m6: '소란 정규 (6월)', m8: '소란 멘트페스타 (8월)' } },
+      { id: 'rm_2027_3', owner: nYoonju, artist: 'WEEK', cells: { m3: 'MPMG WEEK 2027 (3월)' } },
+      { id: 'rm_2027_4', owner: nJeonggeun, artist: '임지우', cells: { m4: '임지우 버스킹 (4월)', m6: '임지우 DS (6월)', m9: '임지우 DS (9월)', m12: '임지우 DS (12월) / 단콘' } },
+      { id: 'rm_2027_5', owner: nYoonju, artist: '라쿠나', cells: { m2: '라쿠나 dream:anemoia (2/27-28)', m7: '라쿠나 여름콘서트', m11: '라쿠나 Dream (11월)' } },
+      { id: 'rm_2027_6', owner: nSunho, artist: '터치드', cells: { m7: '터치드 투어 (7월)', m12: '터치드 하라 VI (12월)' } },
+      { id: 'rm_2027_7', owner: nYoonju, artist: 'VISION', cells: { m2: 'VISION 2027 (1/30, 2/12)' } },
+      { id: 'rm_2027_8', owner: nSunho, artist: '기타', cells: { pivot: '6개월 리뷰 및 진행상황 점검 · 프로젝트 재분배' } },
+    ],
+  };
+  batch.set(
+    doc(db, 'app_settings', 'creative_roadmap'),
+    { byYear: { ...(state.roadmapByYear || {}), 2027: roadmap2027 }, updatedAtMs: now },
+    { merge: true }
+  );
+
   await batch.commit();
+  return { projects: projects.length, tasks: tasks.length, requests: reqs.length };
+}
+
+// =========================================================
+// [v2] 구글 시트 TSV 붙여넣기 파서 & 일괄 이식기
+// =========================================================
+export function parseCreativeSheetTsv(rawText, yearMonth, defaultPart = 'design') {
+  const [yStr, mStr] = String(yearMonth || '2027-01').split('-');
+  const year = Number(yStr) || 2027;
+  const month = Number(mStr) || 1;
+  const lines = String(rawText || '').replace(/\r\n/g, '\n').split('\n').map((l) => l.split('\t'));
+
+  // 날짜 행 자동 탐지 (1, 2, 3... 숫자가 5개 이상 들어있는 행)
+  let dateRowIdx = -1;
+  let colMap = new Map(); // colIdx -> { type: 'day'|'note', date?: 'YYYY-MM-DD', weekKey?: 'YYYY-MM-DD' }
+  for (let r = 0; r < Math.min(lines.length, 8); r++) {
+    const row = lines[r];
+    let numHits = 0;
+    for (let c = 0; c < row.length; c++) {
+      const cell = row[c].trim();
+      if (/^(?:[1-9]|[12]\d|3[01])$/.test(cell)) numHits++;
+    }
+    if (numHits >= 5) {
+      dateRowIdx = r;
+      const dowRow = r > 0 ? lines[r - 1] : [];
+      let lastDate = '';
+      for (let c = 0; c < row.length; c++) {
+        const cell = row[c].trim();
+        const hdr = (dowRow[c] || '').trim();
+        if (hdr === '비고' || cell === '비고') {
+          if (lastDate) {
+            const d = new Date(`${lastDate}T00:00:00+09:00`);
+            const dow = d.getDay();
+            const diff = dow === 0 ? -6 : 1 - dow;
+            const wk = shiftDateStr(lastDate, diff);
+            colMap.set(c, { type: 'note', weekKey: wk });
+          }
+          continue;
+        }
+        const mDay = cell.match(/^(\d{1,2})\/(\d{1,2})$/);
+        if (mDay) {
+          const mm = Number(mDay[1]);
+          const dd = Number(mDay[2]);
+          let yy = year;
+          if (month === 1 && mm === 12) yy = year - 1;
+          else if (month === 12 && mm === 1) yy = year + 1;
+          lastDate = `${yy}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+          colMap.set(c, { type: 'day', date: lastDate });
+        } else if (/^(?:[1-9]|[12]\d|3[01])$/.test(cell)) {
+          lastDate = `${year}-${String(month).padStart(2, '0')}-${String(Number(cell)).padStart(2, '0')}`;
+          colMap.set(c, { type: 'day', date: lastDate });
+        }
+      }
+      break;
+    }
+  }
+
+  if (dateRowIdx === -1 || colMap.size === 0) {
+    return { ok: false, error: '날짜 헤더 행(1, 2, 3...)을 찾지 못했습니다. 날짜 행부터 복사해 붙여넣어 주세요.', projects: [], tasks: [] };
+  }
+
+  // 좌측 구분/프로젝트 시작 열 탐지 (첫 날짜 열 - 2)
+  const firstDateCol = Math.min(...Array.from(colMap.keys()));
+  const catCol = Math.max(0, firstDateCol - 2);
+  const projCol = Math.max(1, firstDateCol - 1);
+
+  const projects = [];
+  const tasks = [];
+  let currentAssignee = '';
+
+  for (let r = dateRowIdx + 1; r < lines.length; r++) {
+    const row = lines[r];
+    const cVal = (row[catCol] || '').trim();
+    const pVal = (row[projCol] || '').trim();
+    if (!cVal && !pVal) continue;
+    if (/요청업무/.test(cVal)) break;
+
+    // 담당자 구분 행: catCol에 이름만 있고 projCol이 비어 있는 경우
+    const hasDayContent = Array.from(colMap.keys()).some((ci) => (row[ci] || '').trim().length > 0);
+    if (cVal && !pVal && !hasDayContent && cVal.length <= 5) {
+      currentAssignee = resolveStaffRealName(cVal);
+      continue;
+    }
+    if (!currentAssignee) currentAssignee = resolveStaffRealName('크리팀');
+
+    const projTitle = pVal || cVal;
+    const category = pVal ? cVal : '기타';
+    const projId = `imp_${yearMonth.replace('-', '')}_${projects.length + 1}`;
+    const weeklyNotes = {};
+
+    for (const [ci, meta] of colMap.entries()) {
+      const txt = (row[ci] || '').trim();
+      if (!txt) continue;
+      if (meta.type === 'note') {
+        weeklyNotes[meta.weekKey] = txt;
+      } else if (meta.type === 'day') {
+        tasks.push({
+          projectId: projId,
+          assignee: currentAssignee,
+          part: defaultPart,
+          category,
+          date: meta.date,
+          dueDate: '',
+          text: txt,
+          status: /완료|수령완료/.test(txt) ? 'done' : /발주/.test(txt) ? 'order' : /컨펌\s*대기/.test(txt) ? 'confirm' : /공유/.test(txt) ? 'shared' : 'working',
+          tags: [],
+          isDeadline: /마감|발주/.test(txt),
+        });
+      }
+    }
+
+    projects.push({
+      id: projId,
+      assignee: currentAssignee,
+      category,
+      part: defaultPart,
+      title: projTitle,
+      weeklyNotes,
+    });
+  }
+
+  return { ok: projects.length > 0, error: projects.length === 0 ? '파싱된 프로젝트 행이 없습니다.' : '', projects, tasks };
+}
+
+export async function commitParsedSheetImport(parsed) {
+  if (!parsed?.ok) return;
+  const now = Date.now();
+  const writes = [];
+  parsed.projects.forEach((p, idx) => {
+    const { id, ...rest } = p;
+    writes.push({ col: 'creative_projects', id, data: { ...rest, sortOrder: state.projects.length + idx + 1, createdAtMs: now, updatedAtMs: now } });
+  });
+  parsed.tasks.forEach((t, idx) => {
+    writes.push({ col: 'creative_tasks', id: `${t.projectId}_${t.date}_${idx}`, data: { ...t, comments: [], createdAtMs: now, updatedAtMs: now } });
+  });
+  for (let i = 0; i < writes.length; i += 400) {
+    const batch = writeBatch(db);
+    writes.slice(i, i + 400).forEach((w) => batch.set(doc(db, w.col, w.id), w.data));
+    await batch.commit();
+  }
 }
