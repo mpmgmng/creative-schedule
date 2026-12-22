@@ -1,0 +1,100 @@
+/* MPMG MUSIC Creative Calendar v1 — css/dark.css */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0b1120;
+  --surface: #111827;
+  --surface-2: #172033;
+  --surface-3: #1e293b;
+  --input-bg: #172033;
+  --border: #263248;
+  --border-subtle: #1e293b;
+  --text: #f1f5f9;
+  --muted: #94a3b8;
+  --primary: #3b82f6;
+  --primary-hover: #60a5fa;
+  --danger: #f87171;
+  --danger-bg: rgba(239, 68, 68, 0.16);
+  --warn: #fbbf24;
+  --warn-bg: rgba(245, 158, 11, 0.16);
+  --ok: #4ade80;
+  --ok-bg: rgba(34, 197, 94, 0.16);
+  --shadow: 0 2px 12px rgba(0, 0, 0, 0.36);
+
+  --brand-mpmg: #a5b4fc;
+  --brand-mpmg-soft: rgba(99, 102, 241, 0.18);
+  --brand-mpmg-border: rgba(129, 140, 248, 0.42);
+
+  --part-design-bg: rgba(236, 72, 153, 0.18);
+  --part-design-text: #f9a8d4;
+  --part-design-border: rgba(244, 114, 182, 0.36);
+  --part-video-bg: rgba(59, 130, 246, 0.2);
+  --part-video-text: #93c5fd;
+  --part-video-border: rgba(96, 165, 250, 0.36);
+
+  --team-mpmgmusic-bg: rgba(99, 102, 241, 0.2);
+  --team-mpmgmusic-text: #a5b4fc;
+  --team-management-bg: rgba(14, 165, 233, 0.18);
+  --team-management-text: #7dd3fc;
+  --team-creative-bg: rgba(236, 72, 153, 0.18);
+  --team-creative-text: #f9a8d4;
+  --team-marketing-bg: rgba(16, 185, 129, 0.18);
+  --team-marketing-text: #6ee7b7;
+  --team-anr-bg: rgba(245, 158, 11, 0.18);
+  --team-anr-text: #fcd34d;
+}
+
+[data-theme="dark"] .topbar { background: rgba(17, 24, 39, 0.94); }
+[data-theme="dark"] .desktop-tabs-bar { background: rgba(11, 17, 32, 0.94); }
+[data-theme="dark"] .desktop-tabs-bar.is-stuck { background: rgba(17, 24, 39, 0.97); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35); }
+[data-theme="dark"] .sched-sticky-bar,
+[data-theme="dark"] .tab-sticky-head { background: rgba(17, 24, 39, 0.96); }
+[data-theme="dark"] .admin-pulse-bar { background: linear-gradient(135deg, #131c2e 0%, #172033 100%); }
+[data-theme="dark"] .login-id-wrap:focus-within,
+[data-theme="dark"] .login-pw-wrap:focus-within {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.28);
+}
+[data-theme="dark"] .login-clear-btn { background: rgba(148, 163, 184, 0.14); color: #94a3b8; }
+[data-theme="dark"] .login-clear-btn:hover { background: rgba(148, 163, 184, 0.28); color: #f1f5f9; }
+[data-theme="dark"] .btn-ghost-danger { background: rgba(239, 68, 68, 0.1); color: #fca5a5; border-color: rgba(248, 113, 113, 0.35); }
+
+[data-theme="dark"] .ct-head-team th { background: var(--surface-2); }
+[data-theme="dark"] .ct-team-event-cell:hover { background: rgba(59, 130, 246, 0.14); }
+[data-theme="dark"] .ct-col-day.is-weekend { background: #0f172a; }
+[data-theme="dark"] .ct-col-day.is-today { background: rgba(59, 130, 246, 0.08); }
+[data-theme="dark"] .ct-head-dates th.is-today { background: #4f46e5; color: #fff; }
+[data-theme="dark"] .ct-head-dates th.is-sat { color: #93c5fd; }
+[data-theme="dark"] .ct-head-dates th.is-sun { color: #fca5a5; }
+[data-theme="dark"] .ct-col-note { background: #1d1a10; border-right-color: #334155 !important; }
+[data-theme="dark"] .ct-head-dates th.ct-col-note { background: #2c2410; color: #fde68a; }
+[data-theme="dark"] .ct-note-cell { color: #fde68a; }
+[data-theme="dark"] .ct-note-cell:hover { background: #2c2410; }
+[data-theme="dark"] .ct-member-row td,
+[data-theme="dark"] .ct-member-head-cell { background: #172038 !important; }
+[data-theme="dark"] .ct-leave-badge { background: rgba(239, 68, 68, 0.22); color: #fca5a5; }
+[data-theme="dark"] .ct-task-chip { border-color: rgba(255, 255, 255, 0.09); }
+[data-theme="dark"] .ct-task-cell:hover .ct-cell-add-trigger { background: rgba(30, 41, 59, 0.8); border-color: #334155; }
+[data-theme="dark"] .ct-tag-mini { background: rgba(255, 255, 255, 0.08); color: #cbd5e1; }
+
+[data-theme="dark"] .st-plan { background: #1e293b; color: #cbd5e1; }
+[data-theme="dark"] .st-working { background: rgba(59, 130, 246, 0.22); color: #93c5fd; }
+[data-theme="dark"] .st-shared { background: rgba(139, 92, 246, 0.24); color: #ddd6fe; }
+[data-theme="dark"] .st-confirm { background: rgba(245, 158, 11, 0.22); color: #fcd34d; }
+[data-theme="dark"] .st-revision { background: rgba(239, 68, 68, 0.22); color: #fca5a5; }
+[data-theme="dark"] .st-order { background: rgba(20, 184, 166, 0.22); color: #5eead4; }
+[data-theme="dark"] .st-done { background: rgba(34, 197, 94, 0.22); color: #86efac; }
+
+[data-theme="dark"] .briefing-seg-group { background: var(--surface); }
+[data-theme="dark"] .briefing-seg-btn { color: #94a3b8; }
+[data-theme="dark"] .briefing-seg-btn.active { background: var(--surface-3); color: #93c5fd; }
+[data-theme="dark"] .inapp-popup-card { background: rgba(17, 24, 39, 0.96); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55); }
+[data-theme="dark"] .my-summary-card.is-highlight { background: linear-gradient(135deg, rgba(37, 99, 235, 0.2) 0%, rgba(23, 32, 51, 0.95) 100%); border-color: rgba(96, 165, 250, 0.35); }
+[data-theme="dark"] .my-summary-card.is-warn { background: linear-gradient(135deg, rgba(245, 158, 11, 0.16) 0%, rgba(23, 32, 51, 0.95) 100%); border-color: rgba(251, 191, 36, 0.35); }
+[data-theme="dark"] .my-summary-card.is-danger { background: linear-gradient(135deg, rgba(239, 68, 68, 0.16) 0%, rgba(23, 32, 51, 0.95) 100%); border-color: rgba(248, 113, 113, 0.35); }
+[data-theme="dark"] .roadmap-table th.rm-pivot-col,
+[data-theme="dark"] .roadmap-table td.rm-pivot-col { background: #2c2410; color: #fde68a; }
+[data-theme="dark"] .rm-cell:hover { background: rgba(59, 130, 246, 0.14); }
+[data-theme="dark"] .toggle-chip .tc-track { background: #334155; }
+[data-theme="dark"] .toggle-chip.is-on { background: rgba(59, 130, 246, 0.2); border-color: rgba(96, 165, 250, 0.45); color: #93c5fd; }
+[data-theme="dark"] .theme-seg-group { background: var(--surface); }
+[data-theme="dark"] .theme-seg-btn.active { background: var(--surface-3); color: #93c5fd; }

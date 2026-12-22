@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="ko" data-app-version="1">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" id="metaThemeColor" content="#29298c" />
+  <script>
+    (function () {
+      try {
+        var mode = localStorage.getItem('mpmg_theme_mode_v1') || 'system';
+        if (mode !== 'light' && mode !== 'dark' && mode !== 'system') mode = 'system';
+        var prefersDark = Boolean(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        var resolved = mode === 'dark' || (mode === 'system' && prefersDark) ? 'dark' : 'light';
+        document.documentElement.dataset.theme = resolved;
+        document.documentElement.dataset.themeMode = mode;
+        var meta = document.getElementById('metaThemeColor');
+        if (meta) meta.setAttribute('content', resolved === 'dark' ? '#0b1120' : '#29298c');
+      } catch (_) {}
+    })();
+  </script>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+  <title>MPMG MUSIC 크리에이티브 캘린더</title>
+  <link rel="stylesheet" href="./css/base.css?v=1" />
+  <link rel="stylesheet" href="./css/timeline.css?v=1" />
+  <link rel="stylesheet" href="./css/dark.css?v=1" />
+</head>
+<body>
+  <!-- 로그인 화면 -->
+  <div id="authScreen" class="auth-wrap">
+    <div class="auth-card">
+      <div class="auth-card-top">
+        <div class="auth-brand-row">
+          <span class="auth-brand-eyebrow">MPMG MUSIC · CREATIVE</span>
+        </div>
+        <button type="button" id="btnAuthThemeToggle" class="auth-theme-btn" aria-label="테마 전환" title="다크모드 전환">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+      </div>
+      <h1>크리에이티브 캘린더</h1>
+      <p>디자인 · 영상 제작 타임라인 · 실시간 업무 수정 및 마감 관리</p>
+
+      <form id="loginForm">
+        <div class="field">
+          <label for="loginEmail">회사 아이디</label>
+          <div id="loginIdWrap" class="login-id-wrap">
+            <input id="loginEmail" class="input" type="text" inputmode="email" required placeholder="아이디 입력" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" />
+            <span class="login-id-suffix" aria-hidden="true">@mpmg.co.kr</span>
+            <button type="button" id="btnClearLoginEmail" class="login-clear-btn hidden" aria-label="아이디 지우기" title="지우기">×</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="loginPassword">비밀번호</label>
+          <div id="loginPwWrap" class="login-pw-wrap">
+            <input id="loginPassword" class="input" type="password" required placeholder="비밀번호 입력" autocomplete="current-password" />
+            <button type="button" id="btnClearLoginPassword" class="login-clear-btn hidden" aria-label="비밀번호 지우기" title="지우기">×</button>
+          </div>
+        </div>
+        <div id="authError" class="auth-error"></div>
+        <button type="submit" class="btn btn-primary btn-block">로그인</button>
+        <button type="button" id="btnResetPassword" class="btn btn-block btn-reset-pw">
+          비밀번호를 잊으셨나요? (회사 이메일로 재설정)
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 메인 앱 화면 (100dvh App-Shell) -->
+  <div id="appScreen" class="hidden">
+    <header class="topbar">
+      <div id="brandScrollTop" class="brand">
+        <span class="sync-dot"></span>
+        <span class="brand-main">MPMG MUSIC</span>
+        <span class="brand-sub">크리에이티브</span>
+      </div>
+      <div class="top-actions">
+        <button type="button" id="currentUserChip" class="user-chip"></button>
+        <div class="top-icon-group">
+          <button type="button" id="btnThemeToggle" class="top-icon-btn" aria-label="테마 전환" title="다크모드 전환">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          </button>
+          <button type="button" id="btnNotifications" class="top-icon-btn hidden" aria-label="알림함" title="알림함">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span id="notifBadge" class="top-icon-badge hidden">0</span>
+          </button>
+        </div>
+        <button type="button" id="btnLogout" class="btn btn-sm">로그아웃</button>
+      </div>
+    </header>
+
+    <!-- 총괄 관리자 권한 시점 전환 바 -->
+    <div id="impersonateBar" class="impersonate-bar hidden">
+      <span class="imp-label">시점 전환</span>
+      <div id="impersonateChips" class="impersonate-chips"></div>
+    </div>
+
+    <!-- 미확인 인앱 알림 상단 배너 -->
+    <div id="inappNotifBanner" class="inapp-notif-banner hidden" role="status" aria-live="polite">
+      <div id="inappNotifBannerMain" class="inapp-notif-banner-main" tabindex="0" role="button">
+        <span class="inapp-notif-dot" aria-hidden="true"></span>
+        <div id="inappNotifBannerText" class="inapp-notif-text"></div>
+      </div>
+      <div class="inapp-notif-actions">
+        <button type="button" id="btnOpenNotifFromBanner" class="btn btn-sm">알림함</button>
+        <button type="button" id="btnDismissNotifBanner" class="inapp-notif-close" aria-label="배너 닫기">×</button>
+      </div>
+    </div>
+
+    <!-- 데스크톱 탭 -->
+    <div id="desktopTabsBar" class="desktop-tabs-bar">
+      <nav class="desktop-tabs" id="desktopTabs">
+        <button type="button" class="tab-btn active" data-tab="timeline">프로젝트 캘린더</button>
+        <button type="button" class="tab-btn" data-tab="mytasks">내 작업 · 마감</button>
+        <button type="button" class="tab-btn" data-tab="requests">요청업무 <span id="tabReqBadge" class="tab-count-pill hidden">0</span></button>
+        <button type="button" class="tab-btn" data-tab="roadmap">연간 로드맵</button>
+        <button type="button" class="tab-btn hidden" data-tab="team">팀 · 파트 설정</button>
+      </nav>
+    </div>
+
+    <!-- 중앙 워크스페이스 -->
+    <div id="appWorkspace" class="app-workspace">
+      <main class="main">
+        <!-- 탭 1: 프로젝트 캘린더 -->
+        <section id="tab-timeline">
+          <div class="panel timeline-panel">
+            <div id="timelineStickyBar" class="sched-sticky-bar">
+              <div class="toolbar">
+                <div class="month-nav">
+                  <button type="button" id="btnPrevPeriod" class="btn nav-arrow" aria-label="이전 기간">‹</button>
+                  <div id="periodLabel" class="month-label"></div>
+                  <button type="button" id="btnNextPeriod" class="btn nav-arrow" aria-label="다음 기간">›</button>
+                  <button type="button" id="btnJumpToday" class="btn nav-today" title="오늘로 이동 (단축키 T)">오늘</button>
+                </div>
+
+                <div class="toolbar-right-actions">
+                  <div class="seg-group" role="tablist" aria-label="캘린더 기간">
+                    <button type="button" class="seg-btn active" data-range="2w">2주</button>
+                    <button type="button" class="seg-btn" data-range="1w">1주</button>
+                    <button type="button" class="seg-btn" data-range="1m">월간</button>
+                  </div>
+                  <button type="button" id="btnAddProject" class="btn btn-primary btn-sm hidden">+ 프로젝트</button>
+                  <button type="button" id="btnQuickRequest" class="btn btn-sm">+ 제작 요청</button>
+                </div>
+              </div>
+
+              <div class="quick-chips timeline-filter-row">
+                <button type="button" class="chip active" data-part-filter="all">전체</button>
+                <button type="button" class="chip" data-part-filter="design">디자인</button>
+                <button type="button" class="chip" data-part-filter="video">영상</button>
+                <span class="chip-divider"></span>
+                <button type="button" id="chipMyOnly" class="chip">내 작업만</button>
+                <button type="button" id="chipConfirmOnly" class="chip warn">컨펌 대기</button>
+                <button type="button" id="chipDeadlineOnly" class="chip danger">마감 임박</button>
+                <input type="search" id="timelineSearch" class="input timeline-search-input" placeholder="아티스트 · 프로젝트 · 업무 검색" />
+              </div>
+            </div>
+
+            <div id="creativePulseBar" class="admin-pulse-bar"></div>
+            <div id="desktopTimelineWrap" class="ct-scroll-wrap"></div>
+            <div id="mobileTimelineWrap" class="mobile-timeline-wrap"></div>
+          </div>
+        </section>
+
+        <!-- 탭 2: 내 작업 · 마감 -->
+        <section id="tab-mytasks" class="hidden">
+          <div class="panel">
+            <div class="tab-sticky-head">
+              <div class="panel-head-inline">
+                <div class="head-title-group">
+                  <strong id="myTasksTitle">내 작업 · 마감 관리</strong>
+                  <span id="myTasksCountBadge" class="badge badge-artist">0건</span>
+                </div>
+                <div class="panel-head-actions">
+                  <button type="button" id="btnCopyMyCreativeBriefing" class="btn btn-sm">오늘 업무 복사</button>
+                </div>
+              </div>
+            </div>
+            <div id="myTasksSummaryStrip" class="my-summary-grid"></div>
+            <div id="myTasksBody"></div>
+          </div>
+        </section>
+
+        <!-- 탭 3: 요청업무 리스트 -->
+        <section id="tab-requests" class="hidden">
+          <div class="panel">
+            <div class="tab-sticky-head">
+              <div class="panel-head-inline">
+                <div class="head-title-group">
+                  <strong>요청업무 리스트</strong>
+                  <span id="reqOpenCountBadge" class="badge badge-warn">대기 0건</span>
+                </div>
+                <div class="panel-head-actions">
+                  <div class="seg-group" role="tablist" aria-label="요청 상태">
+                    <button type="button" class="seg-btn active" data-req-filter="open">대기 중</button>
+                    <button type="button" class="seg-btn" data-req-filter="assigned">배정됨</button>
+                    <button type="button" class="seg-btn" data-req-filter="done">완료</button>
+                  </div>
+                  <button type="button" id="btnNewRequest" class="btn btn-primary btn-sm">+ 새 요청 등록</button>
+                </div>
+              </div>
+            </div>
+            <div id="requestsListWrap"></div>
+          </div>
+        </section>
+
+        <!-- 탭 4: 연간/반기 로드맵 -->
+        <section id="tab-roadmap" class="hidden">
+          <div class="panel">
+            <div class="tab-sticky-head">
+              <div class="panel-head-inline">
+                <div class="head-title-group">
+                  <strong>연간 프로젝트 로드맵</strong>
+                  <span class="badge badge-info">6개월 분기점 리뷰 포함</span>
+                </div>
+                <div class="panel-head-actions">
+                  <div class="month-nav">
+                    <button type="button" id="btnPrevRoadmapYear" class="btn nav-arrow" aria-label="이전 연도">‹</button>
+                    <div id="roadmapYearLabel" class="month-label"></div>
+                    <button type="button" id="btnNextRoadmapYear" class="btn nav-arrow" aria-label="다음 연도">›</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div id="roadmapWrap" class="roadmap-scroll-wrap"></div>
+          </div>
+        </section>
+
+        <!-- 탭 5: 크리에이티브 팀 · 파트 설정 -->
+        <section id="tab-team" class="hidden">
+          <div class="panel">
+            <div class="tab-sticky-head">
+              <div class="panel-head-inline">
+                <div class="head-title-group">
+                  <strong>크리에이티브 팀 · 파트 설정</strong>
+                  <span class="badge badge-artist">디자인 / 영상 토글</span>
+                </div>
+                <div class="panel-head-actions">
+                  <button type="button" id="btnSeedSampleData" class="btn btn-sm">시트 기본 예시 불러오기</button>
+                </div>
+              </div>
+            </div>
+            <p class="settings-guide-text">
+              기존 MPMG 직원 계정을 그대로 연동합니다. <strong>디자인</strong> 또는 <strong>영상</strong> 토글이 켜진 직원은 프로젝트 캘린더 담당자로 표시되며, 토글이 꺼진 타팀 직원은 자동으로 <strong>타팀 열람·요청자</strong> 권한으로 접속합니다.
+            </p>
+            <div id="creativeStaffToggleList" class="staff-toggle-list"></div>
+          </div>
+        </section>
+      </main>
+
+      <!-- 데스크톱 우측 고정 알림 사이드바 -->
+      <aside id="notifDock" class="notif-dock hidden" aria-label="알림함">
+        <div class="notif-dock-head">
+          <div class="notif-dock-title-row">
+            <h3 class="notif-dock-title">알림함</h3>
+            <span id="dockNotifUnreadCount" class="notif-dock-unread-pill hidden">0</span>
+          </div>
+          <div class="notif-dock-head-actions">
+            <button type="button" id="btnDockMarkAllNotifRead" class="btn btn-sm notif-dock-mini-btn hidden" data-notif-mark-all="1">모두 읽음</button>
+            <button type="button" id="btnCollapseNotifDock" class="notif-dock-collapse-btn" aria-label="알림창 접기" title="알림창 접기">×</button>
+          </div>
+        </div>
+        <div id="dockNotifSummaryCard" class="notif-summary-card hidden"></div>
+        <div id="dockNotifFilterBar" class="notif-filter-bar" role="tablist" aria-label="알림 필터">
+          <button type="button" class="notif-filter-btn active" data-notif-filter="all">전체</button>
+          <button type="button" class="notif-filter-btn" data-notif-filter="unread">미확인</button>
+          <button type="button" class="notif-filter-btn" data-notif-filter="deadline">마감·컨펌</button>
+          <button type="button" class="notif-filter-btn" data-notif-filter="collab">요청·댓글</button>
+        </div>
+        <div id="dockNotifMetaBar" class="notif-meta-bar">
+          <span class="notif-meta-note">최근 30건 · 30일 자동 정리</span>
+          <button type="button" id="btnDockClearReadNotifs" class="btn btn-ghost-danger btn-sm notif-clear-read-btn hidden" data-notif-clear-read="1">읽은 알림 삭제</button>
+        </div>
+        <div id="dockNotifList" class="notif-list notif-dock-list"></div>
+      </aside>
+    </div>
+
+    <button type="button" id="fabQuickAdd" class="fab" aria-label="빠른 등록">+</button>
+
+    <nav class="mobile-nav">
+      <div class="mobile-nav-inner" id="mobileTabs">
+        <button type="button" class="m-tab active" data-tab="timeline">캘린더</button>
+        <button type="button" class="m-tab" data-tab="mytasks">내 작업</button>
+        <button type="button" class="m-tab" data-tab="requests">요청업무</button>
+        <button type="button" class="m-tab" data-tab="roadmap">로드맵</button>
+        <button type="button" class="m-tab hidden" data-tab="team">팀 설정</button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- 작업 상세 · 실시간 수정 · 피드백 댓글 모달 -->
+  <div id="taskModal" class="modal-backdrop hidden">
+    <div class="modal modal-wide">
+      <div class="sheet-handle"></div>
+      <div class="modal-head">
+        <div>
+          <h3 id="taskModalHeading" style="margin:0;">작업 상세 · 수정</h3>
+          <p id="taskModalSub" class="modal-sub"></p>
+        </div>
+        <button type="button" class="modal-close-icon" data-close="taskModal" aria-label="닫기">×</button>
+      </div>
+      <form id="taskForm">
+        <input type="hidden" id="tfId" />
+        <div class="modal-grid-2">
+          <div>
+            <div class="field">
+              <label for="tfProject">담당자 · 프로젝트</label>
+              <select id="tfProject" class="select" required></select>
+            </div>
+            <div class="field-row-2">
+              <div class="field">
+                <label for="tfDate">작업 일자</label>
+                <input id="tfDate" class="input" type="date" required />
+              </div>
+              <div class="field">
+                <label for="tfDueDate">마감일 (선택)</label>
+                <input id="tfDueDate" class="input" type="date" />
+              </div>
+            </div>
+            <div class="field">
+              <label for="tfText">업무 내용</label>
+              <textarea id="tfText" class="textarea" rows="3" required placeholder="예: MD 티셔츠 디자인 2차 시안 공유 / 티저 컷편집"></textarea>
+            </div>
+            <div class="field">
+              <label>진행 상태 (원클릭 전환)</label>
+              <div id="tfStatusPills" class="pill-picker"></div>
+            </div>
+            <div class="field">
+              <label>제작 태그 (선택)</label>
+              <div id="tfTagPills" class="pill-picker"></div>
+            </div>
+            <div class="field">
+              <label class="inline-check-label">
+                <input type="checkbox" id="tfIsDeadline" />
+                <span>최종 마감 / 발주 / 납품 핵심 일정으로 강조 표시</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="task-comments-col">
+            <div class="comments-head">
+              <strong>피드백 · 컨펌 기록</strong>
+              <span id="tfCommentCount" class="badge badge-info">0</span>
+            </div>
+            <div id="tfCommentList" class="comment-list"></div>
+            <div class="comment-input-row">
+              <input id="tfCommentInput" class="input" type="text" placeholder="수정 요청, 컨펌 피드백 입력 후 Enter" />
+              <button type="button" id="btnAddTaskComment" class="btn btn-sm btn-primary">등록</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-foot">
+          <div class="modal-foot-left">
+            <button type="button" id="btnDeleteTask" class="btn btn-ghost-danger btn-sm hidden">삭제</button>
+            <button type="button" id="btnDuplicateNextDay" class="btn btn-sm hidden">+ 다음날 복사</button>
+          </div>
+          <div class="modal-foot-right">
+            <button type="button" class="btn btn-sm" data-close="taskModal">닫기</button>
+            <button type="submit" id="btnSaveTask" class="btn btn-primary btn-sm">저장</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 프로젝트 행 추가 / 수정 모달 -->
+  <div id="projectModal" class="modal-backdrop hidden">
+    <div class="modal" style="max-width:460px;">
+      <div class="sheet-handle"></div>
+      <div class="modal-head">
+        <h3 id="projectModalTitle" style="margin:0;">프로젝트 추가</h3>
+        <button type="button" class="modal-close-icon" data-close="projectModal" aria-label="닫기">×</button>
+      </div>
+      <form id="projectForm">
+        <input type="hidden" id="pfId" />
+        <div class="field">
+          <label for="pfAssignee">담당자</label>
+          <select id="pfAssignee" class="select" required></select>
+        </div>
+        <div class="field-row-2">
+          <div class="field">
+            <label for="pfCategory">아티스트 / 구분</label>
+            <select id="pfCategory" class="select" required></select>
+          </div>
+          <div class="field">
+            <label for="pfPart">파트</label>
+            <select id="pfPart" class="select" required>
+              <option value="design">디자인</option>
+              <option value="video">영상</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="pfTitle">프로젝트명</label>
+          <input id="pfTitle" class="input" type="text" required placeholder="예: 콘서트 'Hyperscope', 정규 '문명' MV" />
+        </div>
+        <div class="modal-foot">
+          <button type="button" id="btnDeleteProject" class="btn btn-ghost-danger btn-sm hidden">프로젝트 삭제</button>
+          <div class="modal-foot-right">
+            <button type="button" class="btn btn-sm" data-close="projectModal">취소</button>
+            <button type="submit" class="btn btn-primary btn-sm">저장</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 요청업무 등록 / 담당자 배정 모달 -->
+  <div id="requestModal" class="modal-backdrop hidden">
+    <div class="modal" style="max-width:480px;">
+      <div class="sheet-handle"></div>
+      <div class="modal-head">
+        <h3 id="requestModalTitle" style="margin:0;">제작 요청 등록</h3>
+        <button type="button" class="modal-close-icon" data-close="requestModal" aria-label="닫기">×</button>
+      </div>
+      <form id="requestForm">
+        <input type="hidden" id="rfId" />
+        <div class="field-row-2">
+          <div class="field">
+            <label for="rfCategory">아티스트 / 구분</label>
+            <select id="rfCategory" class="select" required></select>
+          </div>
+          <div class="field">
+            <label for="rfPart">요청 파트</label>
+            <select id="rfPart" class="select" required>
+              <option value="design">디자인</option>
+              <option value="video">영상</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="rfTitle">요청 업무명</label>
+          <input id="rfTitle" class="input" type="text" required placeholder="예: 명절 선물 상자 디자인 / 투어 티저 릴스" />
+        </div>
+        <div class="field-row-2">
+          <div class="field">
+            <label for="rfDueDate">희망 마감일</label>
+            <input id="rfDueDate" class="input" type="date" />
+          </div>
+          <div class="field" id="rfAssignWrap">
+            <label for="rfAssignee">담당자 배정 (팀장/관리자)</label>
+            <select id="rfAssignee" class="select"></select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="rfNote">상세 내용 / 레퍼런스 링크</label>
+          <textarea id="rfNote" class="textarea" rows="3" placeholder="규격, 참고 링크, 요청 배경 등을 적어주세요."></textarea>
+        </div>
+        <div class="modal-foot">
+          <button type="button" id="btnDeleteRequest" class="btn btn-ghost-danger btn-sm hidden">삭제</button>
+          <div class="modal-foot-right">
+            <button type="button" class="btn btn-sm" data-close="requestModal">취소</button>
+            <button type="submit" class="btn btn-primary btn-sm">저장</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 휴무 / 팀일정 / 주간비고 / 공지 간편 설정 모달 -->
+  <div id="quickDayModal" class="modal-backdrop hidden">
+    <div class="modal" style="max-width:400px;">
+      <div class="sheet-handle"></div>
+      <div class="modal-head">
+        <h3 id="quickDayTitle" style="margin:0;">일정 편집</h3>
+        <button type="button" class="modal-close-icon" data-close="quickDayModal" aria-label="닫기">×</button>
+      </div>
+      <form id="quickDayForm">
+        <input type="hidden" id="qdMode" />
+        <input type="hidden" id="qdKey" />
+        <div id="qdLeavePresets" class="pill-picker hidden" style="margin-bottom:10px;"></div>
+        <div class="field">
+          <label id="qdLabel" for="qdText">내용</label>
+          <textarea id="qdText" class="textarea" rows="3" placeholder="내용을 입력하세요 (비워두면 삭제)"></textarea>
+        </div>
+        <div class="modal-foot">
+          <button type="button" id="btnClearQuickDay" class="btn btn-ghost-danger btn-sm">비우기</button>
+          <div class="modal-foot-right">
+            <button type="button" class="btn btn-sm" data-close="quickDayModal">취소</button>
+            <button type="submit" class="btn btn-primary btn-sm">저장</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 내 계정 및 테마 설정 모달 -->
+  <div id="accountModal" class="modal-backdrop hidden">
+    <div class="modal" style="max-width:440px;">
+      <div class="sheet-handle"></div>
+      <div class="modal-head">
+        <div>
+          <h3 style="margin:0;">내 계정 · 화면 설정</h3>
+          <p id="accountSubInfo" class="modal-sub"></p>
+        </div>
+        <button type="button" class="modal-close-icon" data-close="accountModal" aria-label="닫기">×</button>
+      </div>
+      <div class="theme-seg-box">
+        <div class="theme-seg-meta">
+          <span class="theme-seg-title">화면 테마</span>
+          <span class="theme-seg-desc">라이트 / 다크 / 기기 자동</span>
+        </div>
+        <div class="theme-seg-group">
+          <button type="button" class="theme-seg-btn" data-theme-mode-opt="light">라이트</button>
+          <button type="button" class="theme-seg-btn" data-theme-mode-opt="dark">다크</button>
+          <button type="button" class="theme-seg-btn" data-theme-mode-opt="system">자동</button>
+        </div>
+      </div>
+      <form id="passwordChangeForm">
+        <div class="field">
+          <label for="pwCurrent">현재 비밀번호</label>
+          <input id="pwCurrent" class="input" type="password" required autocomplete="current-password" />
+        </div>
+        <div class="field">
+          <label for="pwNew">새 비밀번호 (6자 이상)</label>
+          <input id="pwNew" class="input" type="password" required minlength="6" autocomplete="new-password" />
+        </div>
+        <div id="pwMsg" class="pw-msg"></div>
+        <div class="modal-foot">
+          <span></span>
+          <div class="modal-foot-right">
+            <button type="button" class="btn btn-sm" data-close="accountModal">닫기</button>
+            <button type="submit" class="btn btn-primary btn-sm">비밀번호 변경</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 개인 알림함 모달 (모바일 · 좁은 화면 전용) -->
+  <div id="notifModal" class="modal-backdrop hidden">
+    <div class="modal modal-notif">
+      <div class="sheet-handle"></div>
+      <div class="modal-head">
+        <div>
+          <h3 style="margin:0;">알림함</h3>
+          <p class="modal-sub">마감 · 컨펌 · 요청 · 피드백 알림을 확인합니다.</p>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+          <button type="button" id="btnMarkAllNotifRead" class="btn btn-sm" data-notif-mark-all="1">모두 읽음</button>
+          <button type="button" class="modal-close-icon" data-close="notifModal" aria-label="닫기">×</button>
+        </div>
+      </div>
+      <div id="notifMetaBar" class="notif-meta-bar">
+        <span class="notif-meta-note">최근 30건 표시 · 30일 자동 정리</span>
+        <button type="button" id="btnClearReadNotifs" class="btn btn-ghost-danger btn-sm notif-clear-read-btn hidden" data-notif-clear-read="1">읽은 알림 삭제</button>
+      </div>
+      <div id="notifList" class="notif-list"></div>
+      <div id="notifMobileDock" class="notif-mobile-dock">
+        <div id="notifFilterBar" class="notif-filter-bar" role="tablist" aria-label="알림 필터">
+          <button type="button" class="notif-filter-btn active" data-notif-filter="all">전체</button>
+          <button type="button" class="notif-filter-btn" data-notif-filter="unread">미확인</button>
+          <button type="button" class="notif-filter-btn" data-notif-filter="deadline">마감·컨펌</button>
+          <button type="button" class="notif-filter-btn" data-notif-filter="collab">요청·댓글</button>
+        </div>
+        <div id="notifSummaryCard" class="notif-summary-card hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 커스텀 확인 다이얼로그 -->
+  <div id="appDialogModal" class="modal-backdrop hidden">
+    <div class="modal modal-app-dialog">
+      <div class="dialog-brand-head">
+        <span id="appDialogTitle" class="dialog-brand-title">MPMG MUSIC 크리에이티브</span>
+        <button type="button" id="appDialogCloseX" class="modal-close-icon" aria-label="닫기">×</button>
+      </div>
+      <div id="appDialogMessage" class="dialog-message"></div>
+      <div class="modal-foot" style="margin-top:16px;">
+        <span></span>
+        <div class="modal-foot-right">
+          <button type="button" id="appDialogCancel" class="btn btn-sm">취소</button>
+          <button type="button" id="appDialogOk" class="btn btn-primary btn-sm">확인</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastBanner" class="toast-banner" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./js/app.js?v=1"></script>
+</body>
+</html>
