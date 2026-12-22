@@ -320,8 +320,10 @@ input:autofill:focus {
 /* =========================================================
    100dvh App-Shell · 상단바 · 탭바 · 중앙 워크스페이스
    ========================================================= */
+body.app-shell-active,
 body:has(#appScreen:not(.hidden)) {
   height: 100vh;
+  height: 100svh;
   height: 100dvh;
   overflow: hidden;
 }
@@ -1379,4 +1381,320 @@ a.app-sw-item:hover {
   .topbar-left { gap: 7px; }
   .app-sw-item { height: 22px; padding: 0 8px; font-size: 11px; }
   .staff-search-input { width: 100%; }
+}
+
+/* =========================================================
+   [v3.2] 매니지먼트 v63 디자인 완전 통일 · 모바일 상단바/시점 팝업 · 브리핑 정렬 · iOS 확대 방지
+   ========================================================= */
+.topbar-sys-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.top-right-cluster {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-left: auto;
+}
+.mobile-imp-btn {
+  display: none;
+}
+
+/* 알림창 업무 브리핑 (*건 수직·수평 정밀 정렬 — 매니지먼트 v63 통일) */
+.briefing-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 31px;
+  padding: 4px 6px;
+  line-height: 1;
+}
+.briefing-seg-btn > span {
+  display: inline-flex;
+  align-items: center;
+  line-height: 1;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.briefing-seg-btn > strong {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.07);
+  color: inherit;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.briefing-seg-btn.active > strong {
+  background: var(--brand-mpmg-soft);
+  color: var(--brand-mpmg);
+}
+
+/* 모바일 시점 전환 팝업 모달 */
+.modal.modal-impersonate {
+  max-width: 480px;
+  height: 80dvh;
+  max-height: 84dvh;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.modal.modal-impersonate > .modal-head {
+  position: static;
+  flex-shrink: 0;
+  padding: 12px 16px 10px;
+  margin: 0;
+  border-bottom: 1px solid var(--border);
+}
+.imp-modal-tools {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.imp-modal-tools .input {
+  flex: 1 1 auto;
+  min-height: 38px;
+  height: 38px;
+  padding: 6px 10px;
+  font-size: 14px;
+}
+.imp-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 12px 16px calc(18px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.imp-modal-group-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--muted);
+  margin-bottom: 7px;
+}
+.imp-modal-cnt {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  opacity: 0.8;
+}
+.imp-modal-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.imp-modal-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-height: 44px;
+  padding: 6px 4px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.imp-modal-item small {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.imp-modal-item.active {
+  background: var(--brand-mpmg);
+  border-color: var(--brand-mpmg);
+  color: #ffffff;
+}
+.imp-modal-item.active small {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* 알림함 모달 플렉스 보호 (하단 브리핑 드로어 잘림 원천 차단) */
+.modal.modal-notif > .notif-list {
+  flex: 1 1 0%;
+  min-height: 0;
+}
+
+@media (max-width: 960px) {
+  /* 모바일에서는 가로 스크롤 시점 바 숨김 -> 상단 시점 버튼으로 팝업 호출 */
+  #impersonateBar {
+    display: none !important;
+  }
+  .mobile-imp-btn:not(.hidden) {
+    display: inline-flex;
+    align-items: center;
+    height: 28px;
+    min-height: 28px;
+    padding: 0 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 800;
+    background: #0f172a;
+    border-color: #334155;
+    color: #e2e8f0;
+    max-width: 112px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-right: auto;
+  }
+  .mobile-imp-btn.is-active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #ffffff;
+  }
+
+  /* 모바일 상단바 2행 고정 그리드 (매니지먼트 v63 동일) */
+  #appScreen > .topbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    row-gap: 7px;
+    column-gap: 6px;
+    padding: calc(8px + env(safe-area-inset-top)) 12px 8px;
+  }
+  #appScreen > .topbar > .topbar-left {
+    grid-column: 1;
+    grid-row: 1;
+    gap: 6px;
+  }
+  #appScreen > .topbar > .topbar-sys-actions {
+    grid-column: 2;
+    grid-row: 1;
+    gap: 4px;
+  }
+  #appScreen > .topbar > .topbar-sys-actions .btn-sm {
+    min-height: 26px;
+    height: 26px;
+    padding: 0 8px;
+    font-size: 11px;
+    border-radius: 7px;
+  }
+  #appScreen > .topbar > .top-actions {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: nowrap;
+    gap: 6px;
+    margin-left: 0;
+  }
+  #appScreen > .topbar .top-right-cluster {
+    margin-left: auto;
+    justify-content: flex-end;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+  #appScreen > .topbar .user-chip {
+    height: 28px;
+    padding: 0 9px;
+    font-size: 11.5px;
+    gap: 5px;
+  }
+  #appScreen > .topbar .top-icon-btn {
+    width: 28px;
+    height: 28px;
+  }
+
+  /* 모바일 툴바 날짜 이동 바 & 세그먼트 슬림화 */
+  #timelineStickyBar .toolbar {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    margin-bottom: 7px;
+  }
+  #timelineStickyBar .month-nav {
+    width: 100%;
+    justify-content: space-between;
+    padding: 2px 3px;
+    gap: 1px;
+  }
+  #timelineStickyBar .month-nav .nav-arrow {
+    width: 26px;
+    min-height: 28px;
+    height: 28px;
+    font-size: 15px;
+  }
+  #timelineStickyBar #periodLabel {
+    width: auto;
+    min-width: 0;
+    flex: 1 1 auto;
+    font-size: 12.5px;
+    padding: 0 2px;
+  }
+  #timelineStickyBar .month-nav .nav-today {
+    min-height: 26px;
+    height: 26px;
+    padding: 0 8px;
+    font-size: 11px;
+  }
+  #timelineStickyBar .toolbar-right-actions {
+    width: 100%;
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    gap: 5px;
+  }
+  #timelineStickyBar .toolbar-right-actions .seg-group {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 2px;
+  }
+  #timelineStickyBar .toolbar-right-actions .seg-btn {
+    height: 28px;
+    min-height: 28px;
+    padding: 0 4px;
+    font-size: 11.5px;
+  }
+
+  /* 모바일 알림함: 브리핑 드로어 펼쳐도 하단 버튼 절대 안 잘림 */
+  .modal.modal-notif .notif-mobile-dock {
+    max-height: 62dvh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 8px 14px calc(14px + env(safe-area-inset-bottom));
+  }
+  .modal.modal-notif .mobile-briefing-drawer .briefing-inline-list {
+    max-height: min(168px, 24dvh);
+  }
+
+  /* iOS Safari 입력창 자동 확대(Auto-Zoom) 방지 */
+  .timeline-search-input,
+  .staff-search-input,
+  .imp-modal-tools .input,
+  #taskForm .input,
+  #taskForm .select,
+  #taskForm .textarea,
+  #tfCommentInput {
+    font-size: 16px !important;
+  }
+  .timeline-search-input::placeholder,
+  .staff-search-input::placeholder,
+  .imp-modal-tools .input::placeholder {
+    font-size: 13.5px;
+  }
 }

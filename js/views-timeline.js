@@ -1,5 +1,5 @@
 // MPMG MUSIC Creative Calendar v3 — js/views-timeline.js
-import { $, state } from './firebase-state.js?v=3';
+import { $, state } from './firebase-state.js?v=3.2';
 import {
   buildTimelineColumns,
   canEditCreativeBoard,
@@ -15,18 +15,18 @@ import {
   getWeekDates,
   shiftDateStr,
   showToast,
-} from './utils.js?v=3';
-import { saveCreativeTask } from './data-sync.js?v=3';
+} from './utils.js?v=3.2';
+import { saveCreativeTask } from './data-sync.js?v=3.2';
 import {
   getCreativeLeadEmails,
   getEmailByStaffName,
   sendCreativeInAppNotif,
-} from './notifications.js?v=3';
+} from './notifications.js?v=3.2';
 import {
   openProjectModal,
   openQuickDayModal,
   openTaskModal,
-} from './modals.js?v=3';
+} from './modals.js?v=3.2';
 
 let hoverTimer = 0;
 

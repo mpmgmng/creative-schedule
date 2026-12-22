@@ -2,17 +2,12 @@
 import {
   $,
   MNG_TRANSIT_PROXY_URL,
-  collection,
   db,
   doc,
-  limit,
   onSnapshot,
-  orderBy,
-  query,
+  setDoc,
   state,
-  updateDoc,
-  writeBatch,
-} from './firebase-state.js?v=3';
+} from './firebase-state.js?v=3.2';
 import {
   esc,
   formatShortDate,
@@ -27,8 +22,8 @@ import {
   safeDocId,
   shiftDateStr,
   showToast,
-} from './utils.js?v=3';
-import { closeModal, openModal, openTaskModal, showAppConfirm } from './modals.js?v=3';
+} from './utils.js?v=3.2';
+import { closeModal, openModal, openTaskModal, showAppConfirm } from './modals.js?v=3.2';
 
 const NOTIF_DOCK_COLLAPSED_KEY = 'mpmg_creative_notif_dock_collapsed_v1';
 const DAILY_BRIEFING_KEY_PREFIX = 'mpmg_creative_10am_briefing_v1_';
@@ -244,9 +239,12 @@ async function markNotifsRead(email, ids) {
 
   try {
     const docId = safeDocId(cleanEmail);
-    const batch = writeBatch(db);
-    unique.forEach((id) => batch.update(doc(db, 'user_notifications', docId, 'items', id), { read: true }));
-    await batch.commit();
+    const nextItems = (state.notifications || []).slice(0, 30);
+    await setDoc(
+      doc(db, 'user_notifications', docId),
+      { items: nextItems, updatedAtMs: Date.now(), schemaVersion: 2 },
+      { merge: true }
+    );
     return true;
   } catch (_) {
     return false;
@@ -270,6 +268,15 @@ async function clearReadNotifs(email) {
     if (res.ok && data?.ok) return { ok: true, deleted: Number(data.deleted ?? readIds.length) };
   } catch (_) {}
 
+  try {
+    const docId = safeDocId(cleanEmail);
+    const nextItems = (state.notifications || []).slice(0, 30);
+    await setDoc(
+      doc(db, 'user_notifications', docId),
+      { items: nextItems, updatedAtMs: Date.now(), schemaVersion: 2 },
+      { merge: true }
+    );
+  } catch (_) {}
   return { ok: true, deleted: readIds.length };
 }
 
@@ -286,15 +293,21 @@ export function startCreativeNotifListener() {
   stopCreativeNotifListener();
   activeNotifEmail = targetEmail;
   if (!targetEmail) return;
+  if (!dailyTimerId) {
+    dailyTimerId = setInterval(() => {
+      if (document.visibilityState === 'visible') maybeTrigger10AmCreativeBriefing();
+    }, 60 * 1000);
+  }
 
   const docId = safeDocId(targetEmail);
-  const qNotif = query(
-    collection(db, 'user_notifications', docId, 'items'),
-    orderBy('createdAtMs', 'desc'),
-    limit(30)
-  );
-  state.notifUnsub = onSnapshot(qNotif, (snap) => {
-    const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  const notifDocRef = doc(db, 'user_notifications', docId);
+  state.notifUnsub = onSnapshot(notifDocRef, (snap) => {
+    const cutoffMs = Date.now() - 30 * 86400 * 1000;
+    const rawItems = snap.exists() && Array.isArray(snap.data()?.items) ? snap.data().items : [];
+    const list = rawItems
+      .filter((it) => it && it.id && (!it.createdAtMs || Number(it.createdAtMs) >= cutoffMs))
+      .sort((a, b) => Number(b.createdAtMs || 0) - Number(a.createdAtMs || 0))
+      .slice(0, 30);
     if (initialSnapshotDone && !state.impersonateEmail) {
       const fresh = list.filter((n) => !n.read && !knownNotifIds.has(n.id));
       fresh.slice(0, 2).forEach((item) => {
@@ -314,11 +327,15 @@ export function stopCreativeNotifListener() {
     try { state.notifUnsub(); } catch (_) {}
     state.notifUnsub = null;
   }
+  if (dailyTimerId) {
+    clearInterval(dailyTimerId);
+    dailyTimerId = 0;
+  }
   activeNotifEmail = '';
   initialSnapshotDone = false;
   knownNotifIds = new Set();
   state.notifications = [];
-  syncNotifDockLayout();
+  syncNotifDockLayout({ render: false });
 }
 
 export function getCreativeBriefingData(user) {
@@ -390,7 +407,8 @@ export function maybeTrigger10AmCreativeBriefing() {
 // =========================================================
 // UI 렌더링 (PC 우측 사이드바 + 모바일 한손 하단 도크)
 // =========================================================
-export function syncNotifDockLayout() {
+export function syncNotifDockLayout(opts = {}) {
+  const shouldRender = opts.render !== false;
   const workspace = $('appWorkspace');
   const dock = $('notifDock');
   const tabsBar = $('desktopTabsBar');
@@ -405,7 +423,7 @@ export function syncNotifDockLayout() {
 
   if (active) {
     if (!$('notifModal')?.classList.contains('hidden')) closeModal('notifModal');
-    renderNotifSurface('dock');
+    if (shouldRender) renderNotifSurface('dock');
   }
   renderInappNotifBanner();
 }
@@ -455,7 +473,7 @@ export function updateNotifBadgeUI() {
     dockBadge.textContent = unread > 99 ? '99+' : String(unread);
     dockBadge.classList.toggle('hidden', unread === 0);
   }
-  syncNotifDockLayout();
+  syncNotifDockLayout({ render: false });
   renderNotifSurfaces();
 }
 

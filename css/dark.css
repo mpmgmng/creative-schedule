@@ -118,3 +118,22 @@
 [data-theme="dark"] .m-po-note { background: #29210f; border-color: rgba(251, 191, 36, 0.35); color: #fde68a; }
 [data-theme="dark"] .m-po-card { background: var(--surface); border-color: var(--border); }
 [data-theme="dark"] .m-po-task-item { background: var(--surface-2); border-color: var(--border); }
+
+/* [v3.2] 다크모드 브리핑 카운트 배지 · 모바일 시점 전환 팝업 (매니지먼트 v63 통일) */
+[data-theme="dark"] .briefing-seg-btn > strong {
+  background: rgba(255, 255, 255, 0.08);
+}
+[data-theme="dark"] .briefing-seg-btn.active > strong {
+  background: rgba(59, 130, 246, 0.24);
+  color: #bfdbfe;
+}
+[data-theme="dark"] .imp-modal-item {
+  background: var(--surface-2);
+  border-color: var(--border);
+  color: var(--text);
+}
+[data-theme="dark"] .imp-modal-item.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}

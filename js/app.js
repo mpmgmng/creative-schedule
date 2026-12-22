@@ -14,7 +14,7 @@ import {
   signOut,
   state,
   updatePassword,
-} from './firebase-state.js?v=3';
+} from './firebase-state.js?v=3.2';
 import {
   applyThemeMode,
   canEditCreativeBoard,
@@ -32,29 +32,29 @@ import {
   scrollMainToTop,
   shiftDateStr,
   showToast,
-} from './utils.js?v=3';
+} from './utils.js?v=3.2';
 import {
   checkForAppUpdate,
   ensureCreativeTasksCoverDate,
   setRenderCallback,
   startRealtimeListeners,
   stopRealtimeListeners,
-} from './data-sync.js?v=3';
+} from './data-sync.js?v=3.2';
 import {
   initNotifications,
   renderNotifSurfaces,
   setNotifJumpTabCallback,
   startCreativeNotifListener,
   updateNotifBadgeUI,
-} from './notifications.js?v=3';
-import { bindTimelineEvents, hideHoverCard, renderTimelineTab } from './views-timeline.js?v=3';
+} from './notifications.js?v=3.2';
+import { bindTimelineEvents, hideHoverCard, renderTimelineTab } from './views-timeline.js?v=3.2';
 import {
   bindBoardsEvents,
   renderMyTasksTab,
   renderRequestsTab,
   renderRoadmapTab,
   renderTeamSettingsTab,
-} from './views-boards.js?v=3';
+} from './views-boards.js?v=3.2';
 import {
   bindModalEvents,
   closeModal,
@@ -63,7 +63,7 @@ import {
   openRequestModal,
   openTaskModal,
   showAppConfirm,
-} from './modals.js?v=3';
+} from './modals.js?v=3.2';
 
 // =========================================================
 // 앱 셸 & 탭 렌더링
@@ -73,6 +73,7 @@ function renderImpersonateBar() {
   const bar = $('impersonateBar');
   if (!real || !isAdminRole(real.role)) {
     bar.classList.add('hidden');
+    $('btnMobileImpersonate')?.classList.add('hidden');
     return;
   }
   bar.classList.remove('hidden');
@@ -125,6 +126,87 @@ function renderImpersonateBar() {
   }
 
   $('impersonateChips').innerHTML = parts.join('');
+  syncMobileImpersonateUI(real, candidates);
+}
+
+function renderImpersonateModalBody(searchText = '') {
+  const real = getRealStaffProfile();
+  const body = $('impersonateModalBody');
+  if (!real || !isAdminRole(real.role) || !body) return;
+
+  const q = String(searchText || '').trim().toLowerCase();
+  const roleWeight = { admin: 0, subadmin: 1, lead: 2, manager: 2, member: 3, viewer: 4 };
+  const deptOrder = [
+    { key: 'subadmin', label: '부관리자' },
+    { key: 'creative', label: '크리에이티브' },
+    { key: 'management', label: '매니지먼트' },
+    { key: 'marketing', label: '마케팅' },
+    { key: 'anr', label: 'A&R' },
+    { key: 'none', label: 'MPMG MUSIC' },
+  ];
+
+  const candidates = state.staffList
+    .filter((s) => s && s.active !== false && s.email && s.email.toLowerCase() !== real.email.toLowerCase() && (real.role === 'admin' || s.role !== 'admin'))
+    .filter((s) => !q || `${s.name || ''} ${s.email || ''} ${TEAM_META[s.team || 'none']?.label || ''}`.toLowerCase().includes(q))
+    .slice()
+    .sort((a, b) => {
+      const rw = (roleWeight[a.role] ?? 9) - (roleWeight[b.role] ?? 9);
+      if (rw !== 0) return rw;
+      return String(a.name || '').localeCompare(String(b.name || ''), 'ko');
+    });
+
+  const activeEmail = state.impersonateEmail.toLowerCase();
+  const used = new Set();
+  const groupsHtml = [];
+
+  for (const grp of deptOrder) {
+    let list = [];
+    if (grp.key === 'subadmin') {
+      if (real.role !== 'admin') continue;
+      list = candidates.filter((s) => s.role === 'subadmin');
+    } else {
+      list = candidates.filter((s) => !used.has(s.email.toLowerCase()) && (s.team || 'none') === grp.key);
+    }
+    if (list.length === 0) continue;
+    list.forEach((s) => used.add(s.email.toLowerCase()));
+    const tMeta = TEAM_META[grp.key];
+    const dot = tMeta ? `<span class="chip-team-dot ${tMeta.cls}"></span>` : '';
+    groupsHtml.push(`
+      <div class="imp-modal-group">
+        <div class="imp-modal-group-head">${dot}<span>${esc(grp.label)}</span><span class="imp-modal-cnt">${list.length}</span></div>
+        <div class="imp-modal-grid">
+          ${list.map((s) => {
+            const rLbl = SHORT_ROLE_LABELS[s.role] || s.role;
+            const em = s.email.toLowerCase();
+            return `<button type="button" class="imp-modal-item ${activeEmail === em ? 'active' : ''}" data-imp-email="${esc(em)}"><span>${esc(s.name)}</span><small>${esc(rLbl)}</small></button>`;
+          }).join('')}
+        </div>
+      </div>
+    `);
+  }
+
+  $('btnResetImpersonate')?.classList.toggle('btn-primary', !activeEmail);
+  body.innerHTML = groupsHtml.length > 0
+    ? groupsHtml.join('')
+    : '<div class="grouped-empty-state">검색 결과가 없습니다.</div>';
+}
+
+function syncMobileImpersonateUI(real, candidates) {
+  const mBtn = $('btnMobileImpersonate');
+  if (mBtn) {
+    const canImp = Boolean(real && isAdminRole(real.role));
+    mBtn.classList.toggle('hidden', !canImp);
+    if (canImp) {
+      const target = state.impersonateEmail
+        ? candidates.find((s) => s.email.toLowerCase() === state.impersonateEmail.toLowerCase())
+        : null;
+      mBtn.classList.toggle('is-active', Boolean(target));
+      mBtn.textContent = target ? `시점·${target.name}` : '시점';
+    }
+  }
+  if (!$('impersonateModal')?.classList.contains('hidden')) {
+    renderImpersonateModalBody($('impModalSearch')?.value || '');
+  }
 }
 
 function renderAppShell() {
@@ -182,7 +264,7 @@ function switchTab(nextTab) {
   if (!nextTab) return;
   state.activeTab = nextTab;
   renderAll();
-  scrollMainToTop('instant');
+  scrollMainToTop('auto');
 }
 
 // =========================================================
@@ -385,9 +467,27 @@ document.addEventListener('click', (e) => {
     return;
   }
 
+  const appSwitch = e.target.closest('[data-app-switch]');
+  if (appSwitch) {
+    e.preventDefault();
+    const targetPath = appSwitch.dataset.appSwitch || appSwitch.getAttribute('href');
+    if (targetPath) {
+      try {
+        const dest = new URL(targetPath, window.location.origin).href;
+        window.location.assign(dest);
+      } catch (_) {
+        window.location.assign(targetPath);
+      }
+    }
+    return;
+  }
+
   const impBtn = e.target.closest('[data-imp-email]');
   if (impBtn) {
     state.impersonateEmail = impBtn.dataset.impEmail || '';
+    if (!$('impersonateModal')?.classList.contains('hidden')) {
+      closeModal('impersonateModal');
+    }
     startCreativeNotifListener();
     renderAll();
   }
@@ -453,15 +553,28 @@ bindModalEvents();
 initNotifications();
 checkForAppUpdate(true);
 
+// [v3.2] 모바일 시점 전환 팝업 열기 & 실시간 검색
+$('btnMobileImpersonate')?.addEventListener('click', () => {
+  const inp = $('impModalSearch');
+  if (inp) inp.value = '';
+  renderImpersonateModalBody('');
+  openModal('impersonateModal');
+});
+$('impModalSearch')?.addEventListener('input', (e) => {
+  renderImpersonateModalBody(e.target.value);
+});
+
 onAuthStateChanged(auth, (user) => {
   state.authUser = user;
   state.impersonateEmail = '';
   if (user) {
     $('authScreen').classList.add('hidden');
     $('appScreen').classList.remove('hidden');
+    document.body.classList.add('app-shell-active');
     startRealtimeListeners();
   } else {
     stopRealtimeListeners();
+    document.body.classList.remove('app-shell-active');
     $('appScreen').classList.add('hidden');
     $('authScreen').classList.remove('hidden');
   }
