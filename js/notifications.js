@@ -1,13 +1,15 @@
 // MPMG MUSIC Creative Calendar v1 — js/notifications.js
 import {
   $,
+  APP_VERSION,
   MNG_TRANSIT_PROXY_URL,
   db,
   doc,
+  getDoc,
   onSnapshot,
   setDoc,
   state,
-} from './firebase-state.js?v=3.7';
+} from './firebase-state.js?v=3.8';
 import {
   esc,
   formatShortDate,
@@ -16,19 +18,24 @@ import {
   getDdayDiff,
   getEffectiveUser,
   getMemberCreativeFlags,
+  getRealStaffProfile,
   getStatusMeta,
   getTodayKstStr,
   getWeekDates,
   safeDocId,
   shiftDateStr,
   showToast,
-} from './utils.js?v=3.7';
-import { closeModal, openModal, openTaskModal, showAppConfirm } from './modals.js?v=3.7';
+} from './utils.js?v=3.8';
+import { closeModal, openModal, openTaskModal, showAppConfirm } from './modals.js?v=3.8';
 
 const NOTIF_DOCK_COLLAPSED_KEY = 'mpmg_creative_notif_dock_collapsed_v1';
 const DAILY_BRIEFING_KEY_PREFIX = 'mpmg_creative_10am_briefing_v1_';
+const RELEASE_SEEN_KEY = 'mpmg_release_seen_v1';
+const RELEASE_CACHE_KEY = 'mpmg_release_cache_v1';
+const RELEASE_CACHE_TTL_MS = 30 * 60 * 1000;
 const DESKTOP_DOCK_MIN_WIDTH = 1120;
 const MAX_VISIBLE_POPUPS = 3;
+let lastReleaseFetchAt = 0;
 
 let activeNotifEmail = '';
 let notifFilterMode = 'all';
@@ -63,7 +70,7 @@ function setDockCollapsed(val) {
 export function isDesktopDockActive() {
   if (!state.staffLoaded) return false;
   const user = getEffectiveUser();
-  return Boolean(user && isDesktopDockViewport() && !isDockCollapsed());
+  return Boolean(user && user.role !== 'admin' && isDesktopDockViewport() && !isDockCollapsed());
 }
 
 function msToKstYmd(ms) {
@@ -300,8 +307,9 @@ async function clearReadNotifs(email) {
 // 실시간 알림 구독 + 매일 10:00 마감/업무 브리핑
 // =========================================================
 export function startCreativeNotifListener() {
+  fetchReleaseNotes(false);
   const eff = getEffectiveUser();
-  const targetEmail = eff && eff.email ? eff.email.toLowerCase() : '';
+  const targetEmail = eff && eff.role !== 'admin' && eff.email ? eff.email.toLowerCase() : '';
   if (targetEmail === activeNotifEmail && state.notifUnsub) {
     updateNotifBadgeUI();
     return;
@@ -535,11 +543,14 @@ export function updateNotifBadgeUI() {
   const user = getEffectiveUser();
   const badge = $('notifBadge');
   const dockBadge = $('dockNotifUnreadCount');
-  $('btnNotifications')?.classList.toggle('hidden', !user);
-  if (!user) {
+  const showNotifBell = Boolean(user && user.role !== 'admin');
+  $('btnNotifications')?.classList.toggle('hidden', !showNotifBell);
+  $('btnReleaseNotes')?.classList.toggle('hidden', !user);
+  if (!showNotifBell) {
     badge?.classList.add('hidden');
     dockBadge?.classList.add('hidden');
-    syncNotifDockLayout();
+    $('btnNotifications')?.classList.remove('has-unread');
+    syncNotifDockLayout({ render: false });
     return;
   }
   const unread = state.notifications.filter((n) => !n.read).length;
@@ -819,6 +830,90 @@ function bindContainer(el) {
   });
 }
 
+
+// =========================================================
+// [v3.8] 공지사항 · 업데이트 소식 (매니지먼트 v68 app_settings/release_notes 공용 연동)
+// =========================================================
+export function updateReleaseBadgeUI() {
+  const badge = $('releaseBadge');
+  if (!badge) return;
+  const latestId = state.releaseNotes[0]?.id || state.releaseLatestVer || '';
+  let lastSeen = '';
+  try { lastSeen = localStorage.getItem(RELEASE_SEEN_KEY) || ''; } catch (_) {}
+  badge.classList.toggle('hidden', !latestId || latestId === lastSeen);
+}
+
+export async function fetchReleaseNotes(force = false) {
+  const now = Date.now();
+  if (!force && lastReleaseFetchAt > 0 && now - lastReleaseFetchAt < RELEASE_CACHE_TTL_MS) {
+    return;
+  }
+  if (!force && (state.releaseNotes || []).length === 0) {
+    try {
+      const cachedRaw = localStorage.getItem(RELEASE_CACHE_KEY);
+      if (cachedRaw) {
+        const parsed = JSON.parse(cachedRaw);
+        if (parsed && Array.isArray(parsed.items)) {
+          state.releaseNotes = parsed.items;
+          state.releaseLatestVer = parsed.latestVersion || (parsed.items[0]?.version || '');
+          updateReleaseBadgeUI();
+          if (now - Number(parsed.cachedAt || 0) < RELEASE_CACHE_TTL_MS) {
+            lastReleaseFetchAt = Number(parsed.cachedAt || now);
+            return;
+          }
+        }
+      }
+    } catch (_) {}
+  }
+  try {
+    const snap = await getDoc(doc(db, 'app_settings', 'release_notes'));
+    const d = snap.exists() ? snap.data() : {};
+    const items = Array.isArray(d?.items) ? d.items : [];
+    state.releaseNotes = items;
+    state.releaseLatestVer = d?.latestVersion || (items[0]?.version || '');
+    lastReleaseFetchAt = now;
+    try {
+      localStorage.setItem(
+        RELEASE_CACHE_KEY,
+        JSON.stringify({ items, latestVersion: state.releaseLatestVer, cachedAt: now })
+      );
+    } catch (_) {}
+    updateReleaseBadgeUI();
+    if (!$('releaseNotesModal')?.classList.contains('hidden')) {
+      renderReleaseNotesModal();
+    }
+  } catch (_) {}
+}
+
+function renderReleaseNotesModal() {
+  const listEl = $('releaseNotesList');
+  if (!listEl) return;
+  const real = getRealStaffProfile();
+  const isAdmin = real?.role === 'admin' && !state.impersonateEmail;
+  $('btnNewReleaseNote')?.classList.toggle('hidden', !isAdmin);
+  if (!isAdmin) $('releaseNoteForm')?.classList.add('hidden');
+  const items = state.releaseNotes || [];
+  if (items.length === 0) {
+    listEl.innerHTML = '<div class="grouped-empty-state">등록된 공지사항 · 업데이트 소식이 없습니다.</div>';
+    return;
+  }
+  listEl.innerHTML = items.map((rn) => `
+    <div class="rn-card">
+      <div class="rn-card-head">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="rn-ver-badge">${esc(rn.version || '')}</span>
+          <strong>${esc(rn.title || '')}</strong>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span class="notif-item-time">${esc(formatShortTimestamp(rn.updatedAtMs || rn.createdAtMs))}</span>
+          ${isAdmin ? `<button type="button" class="btn btn-sm" style="min-height:26px;font-size:11px;" data-rn-edit="${esc(rn.id)}">수정</button><button type="button" class="btn btn-ghost-danger btn-sm" style="min-height:26px;font-size:11px;" data-rn-del="${esc(rn.id)}">삭제</button>` : ''}
+        </div>
+      </div>
+      <div class="rn-content">${esc(rn.content || '')}</div>
+    </div>
+  `).join('');
+}
+
 export function initNotifications() {
   if (!dailyTimerId) {
     dailyTimerId = setInterval(() => {
@@ -849,4 +944,118 @@ export function initNotifications() {
   });
   bindContainer($('notifDock'));
   bindContainer($('notifModal'));
+
+  // 공지사항 · 업데이트 소식 모달 이벤트 (매니지먼트 v68 동일)
+  $('btnReleaseNotes')?.addEventListener('click', async () => {
+    $('releaseNoteForm')?.classList.add('hidden');
+    renderReleaseNotesModal();
+    openModal('releaseNotesModal');
+    await fetchReleaseNotes(true);
+    const latestId = state.releaseNotes[0]?.id || state.releaseLatestVer || '';
+    if (latestId) {
+      try { localStorage.setItem(RELEASE_SEEN_KEY, latestId); } catch (_) {}
+      updateReleaseBadgeUI();
+    }
+  });
+
+  $('btnNewReleaseNote')?.addEventListener('click', () => {
+    const real = getRealStaffProfile();
+    if (real?.role !== 'admin' || state.impersonateEmail) return;
+    $('rnEditId').value = '';
+    $('rnVersion').value = `v${APP_VERSION}`;
+    $('rnTitle').value = '';
+    $('rnContent').value = '';
+    $('releaseNoteForm')?.classList.remove('hidden');
+    $('rnTitle')?.focus();
+  });
+
+  $('btnCancelReleaseNote')?.addEventListener('click', () => {
+    $('releaseNoteForm')?.classList.add('hidden');
+  });
+
+  $('releaseNoteForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const real = getRealStaffProfile();
+    if (real?.role !== 'admin' || state.impersonateEmail) return;
+    const editId = $('rnEditId').value.trim();
+    const version = $('rnVersion').value.trim();
+    const title = $('rnTitle').value.trim();
+    const content = $('rnContent').value.trim();
+    if (!version || !title || !content) return;
+
+    const now = Date.now();
+    let nextItems = (state.releaseNotes || []).slice();
+    if (editId) {
+      nextItems = nextItems.map((it) => (it.id === editId ? { ...it, version, title, content, updatedAtMs: now } : it));
+    } else {
+      nextItems.unshift({
+        id: `rn_${now}`,
+        version,
+        title,
+        content,
+        author: real.name || '관리자',
+        createdAtMs: now,
+        updatedAtMs: now,
+      });
+    }
+    await setDoc(doc(db, 'app_settings', 'release_notes'), {
+      items: nextItems,
+      latestVersion: nextItems[0]?.version || version,
+      updatedAtMs: now,
+    });
+    state.releaseNotes = nextItems;
+    state.releaseLatestVer = nextItems[0]?.version || version;
+    lastReleaseFetchAt = now;
+    try {
+      localStorage.setItem(
+        RELEASE_CACHE_KEY,
+        JSON.stringify({ items: nextItems, latestVersion: state.releaseLatestVer, cachedAt: now })
+      );
+    } catch (_) {}
+    $('releaseNoteForm')?.classList.add('hidden');
+    renderReleaseNotesModal();
+    updateReleaseBadgeUI();
+    showToast(editId ? '공지사항이 수정되었습니다.' : '새 공지사항이 등록되었습니다.');
+  });
+
+  $('releaseNotesList')?.addEventListener('click', async (e) => {
+    const real = getRealStaffProfile();
+    if (real?.role !== 'admin' || state.impersonateEmail) return;
+    const editBtn = e.target.closest('[data-rn-edit]');
+    if (editBtn) {
+      const target = (state.releaseNotes || []).find((x) => x.id === editBtn.dataset.rnEdit);
+      if (!target) return;
+      $('rnEditId').value = target.id;
+      $('rnVersion').value = target.version || '';
+      $('rnTitle').value = target.title || '';
+      $('rnContent').value = target.content || '';
+      $('releaseNoteForm')?.classList.remove('hidden');
+      $('rnTitle')?.focus();
+      return;
+    }
+    const delBtn = e.target.closest('[data-rn-del]');
+    if (delBtn) {
+      const ok = await showAppConfirm('이 공지사항을 삭제할까요?', { okText: '삭제', danger: true });
+      if (!ok) return;
+      const now = Date.now();
+      const nextItems = (state.releaseNotes || []).filter((x) => x.id !== delBtn.dataset.rnDel);
+      await setDoc(doc(db, 'app_settings', 'release_notes'), {
+        items: nextItems,
+        latestVersion: nextItems[0]?.version || '',
+        updatedAtMs: now,
+      });
+      state.releaseNotes = nextItems;
+      state.releaseLatestVer = nextItems[0]?.version || '';
+      lastReleaseFetchAt = now;
+      try {
+        localStorage.setItem(
+          RELEASE_CACHE_KEY,
+          JSON.stringify({ items: nextItems, latestVersion: state.releaseLatestVer, cachedAt: now })
+        );
+      } catch (_) {}
+      renderReleaseNotesModal();
+      updateReleaseBadgeUI();
+      showToast('공지사항이 삭제되었습니다.');
+    }
+  });
 }

@@ -15,10 +15,12 @@ import {
   signOut,
   state,
   updatePassword,
-} from './firebase-state.js?v=3.7';
+} from './firebase-state.js?v=3.8';
 import {
   applyThemeMode,
+  canAccessCreativeWorkTabs,
   canEditCreativeBoard,
+  canViewAllCreativeTeamTasks,
   canManageCreativeTeam,
   esc,
   getEffectiveUser,
@@ -33,29 +35,30 @@ import {
   scrollMainToTop,
   shiftDateStr,
   showToast,
-} from './utils.js?v=3.7';
+} from './utils.js?v=3.8';
 import {
   checkForAppUpdate,
   ensureCreativeTasksCoverDate,
   setRenderCallback,
   startRealtimeListeners,
   stopRealtimeListeners,
-} from './data-sync.js?v=3.7';
+} from './data-sync.js?v=3.8';
 import {
   initNotifications,
   renderNotifSurfaces,
   setNotifJumpTabCallback,
   startCreativeNotifListener,
   updateNotifBadgeUI,
-} from './notifications.js?v=3.7';
-import { bindTimelineEvents, hideHoverCard, renderTimelineTab } from './views-timeline.js?v=3.7';
+  updateReleaseBadgeUI,
+} from './notifications.js?v=3.8';
+import { bindTimelineEvents, hideHoverCard, renderTimelineTab } from './views-timeline.js?v=3.8';
 import {
   bindBoardsEvents,
   renderMyTasksTab,
   renderRequestsTab,
   renderRoadmapTab,
   renderTeamSettingsTab,
-} from './views-boards.js?v=3.7';
+} from './views-boards.js?v=3.8';
 import {
   bindModalEvents,
   closeModal,
@@ -65,7 +68,7 @@ import {
   openRequestModal,
   openTaskModal,
   showAppConfirm,
-} from './modals.js?v=3.7';
+} from './modals.js?v=3.8';
 
 // =========================================================
 // 앱 셸 & 탭 렌더링
@@ -81,7 +84,7 @@ function renderImpersonateBar() {
   bar.classList.remove('hidden');
   const activeEmail = state.impersonateEmail.toLowerCase();
   const roleWeight = { admin: 0, subadmin: 1, lead: 2, manager: 2, member: 3, viewer: 4 };
-  const deptOrder = ['creative', 'management', 'marketing', 'anr', 'none'];
+  const deptOrder = ['management', 'creative', 'marketing', 'anr', 'none'];
   const candidates = state.staffList
     .filter((s) => s && s.active !== false && s.email && s.email.toLowerCase() !== real.email.toLowerCase() && (real.role === 'admin' || s.role !== 'admin'))
     .slice()
@@ -140,8 +143,8 @@ function renderImpersonateModalBody(searchText = '') {
   const roleWeight = { admin: 0, subadmin: 1, lead: 2, manager: 2, member: 3, viewer: 4 };
   const deptOrder = [
     { key: 'subadmin', label: '부관리자' },
-    { key: 'creative', label: '크리에이티브' },
     { key: 'management', label: '매니지먼트' },
+    { key: 'creative', label: '크리에이티브' },
     { key: 'marketing', label: '마케팅' },
     { key: 'anr', label: 'A&R' },
     { key: 'none', label: 'MPMG MUSIC' },
@@ -231,9 +234,18 @@ function renderAppShell() {
   }
   renderImpersonateBar();
 
+  const canWorkTabs = canAccessCreativeWorkTabs(user);
   const canTeam = canManageCreativeTeam(user);
-  const allowed = { timeline: true, mytasks: true, requests: true, roadmap: true, team: canTeam };
+  const canAllTeamTasks = canViewAllCreativeTeamTasks(user);
+  const allowed = { timeline: true, mytasks: canWorkTabs, requests: canWorkTabs, roadmap: true, team: canTeam };
   if (!allowed[state.activeTab]) state.activeTab = 'timeline';
+
+  // 크리에이티브 LEADER·관리자는 팀원 전체 작업 모아보기 라벨로 표시
+  const isPureAdmin = isAdminRole(user.role);
+  const deskMyTab = document.querySelector('#desktopTabs [data-tab="mytasks"]');
+  const mobMyTab = document.querySelector('#mobileTabs [data-tab="mytasks"]');
+  if (deskMyTab) deskMyTab.textContent = canAllTeamTasks ? (isPureAdmin ? '팀 작업 · 마감' : '팀 · 내 작업') : '내 작업 · 마감';
+  if (mobMyTab) mobMyTab.textContent = canAllTeamTasks ? (isPureAdmin ? '팀 작업' : '내 작업') : '내 작업';
 
   document.querySelectorAll('[data-tab]').forEach((btn) => {
     const t = btn.dataset.tab;
@@ -262,6 +274,7 @@ function renderAppShell() {
     }
   }
   updateNotifBadgeUI();
+  updateReleaseBadgeUI();
 }
 
 function renderActiveTab() {
@@ -769,6 +782,7 @@ bindBottomSheetPullClose('notifModal', '.notif-list');
 bindBottomSheetPullClose('quickDayModal', null);
 bindBottomSheetPullClose('accountModal', null);
 bindBottomSheetPullClose('requestModal', null);
+bindBottomSheetPullClose('releaseNotesModal', '.rn-list');
 
 // [v3.4] 모바일 스크롤 중 반투명 글래스 FAB 자동 페이드 (매니지먼트 v68 통일)
 (() => {

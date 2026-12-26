@@ -1,7 +1,9 @@
 // MPMG MUSIC Creative Calendar v3 — js/views-timeline.js
-import { $, state } from './firebase-state.js?v=3.7';
+import { $, state } from './firebase-state.js?v=3.8';
 import {
   buildTimelineColumns,
+  canAccessCreativeWorkTabs,
+  canConfirmCreativeTask,
   canEditCreativeBoard,
   esc,
   formatShortDate,
@@ -15,18 +17,18 @@ import {
   getWeekDates,
   shiftDateStr,
   showToast,
-} from './utils.js?v=3.7';
-import { ensureCreativeTasksCoverDate, saveCreativeTask } from './data-sync.js?v=3.7';
+} from './utils.js?v=3.8';
+import { ensureCreativeTasksCoverDate, saveCreativeTask } from './data-sync.js?v=3.8';
 import {
   getCreativeLeadEmails,
   getEmailByStaffName,
   sendCreativeInAppNotif,
-} from './notifications.js?v=3.7';
+} from './notifications.js?v=3.8';
 import {
   openProjectModal,
   openQuickDayModal,
   openTaskModal,
-} from './modals.js?v=3.7';
+} from './modals.js?v=3.8';
 
 let hoverTimer = 0;
 
@@ -234,7 +236,15 @@ export function renderTimelineTab() {
   document.querySelectorAll('[data-density]').forEach((b) => b.classList.toggle('active', b.dataset.density === state.viewDensity));
   document.querySelectorAll('[data-part-filter]').forEach((b) => b.classList.toggle('active', b.dataset.partFilter === state.partFilter));
   document.querySelectorAll('[data-mobile-view]').forEach((b) => b.classList.toggle('active', b.dataset.mobileView === state.mobileViewMode));
+  const canWorkTabs = canAccessCreativeWorkTabs(user);
+  const canConfirm = canConfirmCreativeTask(user);
+  if (!canWorkTabs) {
+    state.myOnly = false;
+    state.confirmOnly = false;
+  }
+  $('chipMyOnly')?.classList.toggle('hidden', !canWorkTabs);
   $('chipMyOnly')?.classList.toggle('active', state.myOnly);
+  $('chipConfirmOnly')?.classList.toggle('hidden', !canWorkTabs);
   $('chipConfirmOnly')?.classList.toggle('active', state.confirmOnly);
   $('chipDeadlineOnly')?.classList.toggle('active', state.deadlineOnly);
   $('btnAddProject')?.classList.toggle('hidden', !canEdit);
@@ -252,9 +262,9 @@ export function renderTimelineTab() {
   $('creativePulseBar').innerHTML = `
     <div class="pulse-left">
       <button type="button" class="pulse-item" data-pulse-cr="today">오늘 작업 <span class="pulse-num">${todayCnt}건</span></button>
-      <button type="button" class="pulse-item ${confirmCnt > 0 ? 'is-warn' : 'is-ok'} ${state.confirmOnly ? 'is-active' : ''}" data-pulse-cr="confirm">컨펌·수정 <span class="pulse-num">${confirmCnt}건</span></button>
+      ${canConfirm ? `<button type="button" class="pulse-item ${confirmCnt > 0 ? 'is-warn' : 'is-ok'} ${state.confirmOnly ? 'is-active' : ''}" data-pulse-cr="confirm">컨펌·수정 <span class="pulse-num">${confirmCnt}건</span></button>` : ''}
       <button type="button" class="pulse-item ${urgentCnt > 0 ? 'is-danger' : 'is-ok'} ${state.deadlineOnly ? 'is-active' : ''}" data-pulse-cr="deadline">마감 임박(D-3) <span class="pulse-num">${urgentCnt}건</span></button>
-      <button type="button" class="pulse-item ${reqCnt > 0 ? 'is-warn' : ''}" data-pulse-cr="requests">요청 대기 <span class="pulse-num">${reqCnt}건</span></button>
+      ${canWorkTabs ? `<button type="button" class="pulse-item ${reqCnt > 0 ? 'is-warn' : ''}" data-pulse-cr="requests">요청 대기 <span class="pulse-num">${reqCnt}건</span></button>` : ''}
     </div>
     <div class="wf-legend" aria-label="진행 상태 색상 안내">
       <span class="wf-leg-item"><i class="st-plan"></i>기획</span>
@@ -318,137 +328,185 @@ export function renderTimelineTab() {
     `);
   } else {
     const isMonthRange = state.rangeMode === '1m';
-    for (const member of displayMembers) {
-      const mProjects = projects.filter((p) => p.assignee === member.name);
-      if (state.myOnly && user?.name && member.name !== user.name) continue;
-      if ((state.searchQuery || state.confirmOnly || state.deadlineOnly) && mProjects.length === 0) continue;
+    const partSections = state.partFilter === 'all'
+      ? [
+          { key: 'design', label: '디자인 파트', icon: '✦', cls: 'is-design' },
+          { key: 'video', label: '영상 파트', icon: '▶', cls: 'is-video' },
+        ]
+      : [
+          state.partFilter === 'video'
+            ? { key: 'video', label: '영상 파트', icon: '▶', cls: 'is-video' }
+            : { key: 'design', label: '디자인 파트', icon: '✦', cls: 'is-design' },
+        ];
 
-      const partBadges = [
-        member.flags.isDesign ? '<span class="badge badge-design">디자인</span>' : '',
-        member.flags.isVideo ? '<span class="badge badge-video">영상</span>' : '',
-      ].filter(Boolean).join('');
+    const hasActiveFilter = Boolean(state.searchQuery || state.confirmOnly || state.deadlineOnly || state.myOnly);
 
-      const leaveCells = cols.map((c) => {
-        if (c.type === 'note') return `<td class="ct-col-note"></td>`;
-        const lvKey = `${member.name}__${c.date}`;
-        const lv = state.leaves?.[lvKey] || '';
-        const lvDisp = isCompact && lv ? lv.slice(0, 2) : lv;
-        return `
-          <td class="ct-leave-cell" ${canEdit ? `data-edit-leave="${esc(lvKey)}"` : ''} ${lv ? `title="${esc(lv)}"` : ''}>
-            ${lv ? `<span class="ct-leave-badge">${esc(lvDisp)}</span>` : (canEdit ? '<span class="ct-leave-hint">휴</span>' : '')}
-          </td>
-        `;
-      }).join('');
+    for (const sec of partSections) {
+      const secProjects = projects.filter((p) => (p.part || 'design') === sec.key);
+      const secMembers = displayMembers.filter((m) => {
+        const hasFlag = sec.key === 'video' ? Boolean(m.flags?.isVideo) : Boolean(m.flags?.isDesign);
+        const hasSecProj = secProjects.some((p) => p.assignee === m.name);
+        return hasFlag || hasSecProj;
+      });
+      const visibleMembers = secMembers.filter((member) => {
+        if (state.myOnly && user?.name && member.name !== user.name) return false;
+        const mProjs = secProjects.filter((p) => p.assignee === member.name);
+        if (hasActiveFilter && mProjs.length === 0) return false;
+        return true;
+      });
 
-      bodyRows.push(`
-        <tr class="ct-member-row">
-          <td colspan="2" class="ct-member-head-cell">
-            <div class="ct-member-head-inner">
-              <span class="ct-member-name-wrap">
-                <span>${esc(member.name)}</span>
-                ${partBadges}
-              </span>
-              ${canEdit ? `<button type="button" class="ct-add-proj-mini" data-add-proj-for="${esc(member.name)}">+ 프로젝트</button>` : ''}
-            </div>
-          </td>
-          ${leaveCells}
-        </tr>
-      `);
+      if (hasActiveFilter && visibleMembers.length === 0) continue;
 
-      if (mProjects.length === 0) {
+      if (state.partFilter === 'all') {
+        bodyRows.push(`
+          <tr class="ct-part-section-row ${sec.cls}">
+            <td colspan="2" class="ct-part-section-head">
+              <span class="ct-part-sec-badge ${sec.cls}">${sec.icon} ${sec.label}</span>
+              <span class="ct-part-sec-cnt">${secProjects.length}개 프로젝트 · ${visibleMembers.length}명</span>
+            </td>
+            <td colspan="${cols.length}" class="ct-part-section-track"></td>
+          </tr>
+        `);
+      }
+
+      if (visibleMembers.length === 0) {
         bodyRows.push(`
           <tr>
-            <td colspan="2" class="ct-col-cat" style="color:var(--muted);font-size:11px;padding:8px;">프로젝트 없음</td>
-            <td colspan="${cols.length}" style="color:var(--muted);font-size:11px;padding:8px;">${canEdit ? '좌측 + 프로젝트로 행을 추가하세요.' : ''}</td>
+            <td colspan="${cols.length + 2}" class="ct-part-empty-row">
+              ${sec.label}에 등록된 인원·프로젝트가 없습니다.
+            </td>
           </tr>
         `);
         continue;
       }
 
-      for (const proj of mProjects) {
-        const theme = getCategoryTheme(proj.category);
-        const { total, done, pct, dday, activeStage, hasBottleneck } = getProjectDeadlineAndProgress(proj.id);
-        let ddayBadge = '';
-        if (dday !== null) {
-          const urgent = dday <= 2;
-          const lbl = dday < 0 ? `D+${Math.abs(dday)}` : dday === 0 ? '오늘마감' : `D-${dday}`;
-          ddayBadge = `<span class="ct-proj-dday ${urgent ? 'is-urgent' : ''}">${lbl}</span>`;
-        }
-        const stageBadgeHtml = activeStage
-          ? `<span class="ct-proj-stage ${activeStage.cls}">${esc(activeStage.label)}</span>`
-          : '';
+      for (const member of visibleMembers) {
+        const mProjects = secProjects.filter((p) => p.assignee === member.name);
+        const partBadge = sec.key === 'video'
+          ? '<span class="badge badge-video">영상</span>'
+          : '<span class="badge badge-design">디자인</span>';
 
-        const dayTds = cols.map((c) => {
-          if (c.type === 'note') {
-            const noteVal = proj.weeklyNotes?.[c.weekKey] || '';
-            const inner = isCompact
-              ? (noteVal ? `<span class="ct-compact-note-pin">비</span>` : (canEdit ? '<span class="ct-note-placeholder">+</span>' : ''))
-              : (noteVal ? esc(noteVal) : (canEdit ? '<span class="ct-note-placeholder">+ 주간 비고</span>' : ''));
-            return `
-              <td class="ct-col-note ct-note-cell"
-                  ${canEdit ? `data-edit-week-note="${esc(proj.id)}__${esc(c.weekKey)}"` : ''}
-                  ${noteVal ? `data-hover-note="${esc(proj.id)}__${esc(c.weekKey)}"` : ''}>
-                ${inner}
-              </td>
-            `;
-          }
-
-          const cellKey = `${proj.id}__${c.date}`;
-          const cellTasks = tasksByKey.get(cellKey) || [];
-          const hasLeave = Boolean(state.leaves?.[`${member.name}__${c.date}`]);
-
-          let cellBodyHtml = '';
-          if (isCompact) {
-            cellBodyHtml = renderCompactCellHtml(cellTasks, cellKey, canEdit, isMonthRange);
-          } else {
-            const isAddingHere = canEdit && state.inlineCellKey === cellKey;
-            const chipsHtml = cellTasks.map((t) => renderDetailTaskChipHtml(t, canEdit)).join('');
-            const inlineAddHtml = isAddingHere
-              ? `
-                <div class="ct-inline-input-wrap" data-inline-add-wrap="${esc(cellKey)}">
-                  <textarea class="ct-inline-textarea" data-inline-add-input="${esc(cellKey)}" rows="2" placeholder="업무 입력 후 Enter"></textarea>
-                  <div class="ct-inline-actions">
-                    <span class="ct-inline-hint">Enter 저장</span>
-                    <div class="ct-inline-btns">
-                      <button type="button" class="ct-inline-cancel" data-inline-cancel="1">취소</button>
-                      <button type="button" class="ct-inline-save" data-inline-add-save="${esc(cellKey)}">추가</button>
-                    </div>
-                  </div>
-                </div>
-              `
-              : (canEdit ? `<button type="button" class="ct-cell-add-trigger" data-start-inline-add="${esc(cellKey)}">+ 추가</button>` : '');
-            cellBodyHtml = `<div class="ct-cell-stack">${chipsHtml}${inlineAddHtml}</div>`;
-          }
-
+        const leaveCells = cols.map((c) => {
+          if (c.type === 'note') return `<td class="ct-col-note"></td>`;
+          const lvKey = `${member.name}__${c.date}`;
+          const lv = state.leaves?.[lvKey] || '';
+          const lvDisp = isCompact && lv ? lv.slice(0, 2) : lv;
           return `
-            <td class="ct-col-day ct-task-cell ${c.isWeekend ? 'is-weekend' : ''} ${c.date === today ? 'is-today' : ''} ${hasLeave ? 'is-leave-overlay' : ''}"
-                data-drop-cell="${esc(cellKey)}"
-                data-hover-cell="${esc(cellKey)}">
-              ${cellBodyHtml}
+            <td class="ct-leave-cell" ${canEdit ? `data-edit-leave="${esc(lvKey)}"` : ''} ${lv ? `title="${esc(lv)}"` : ''}>
+              ${lv ? `<span class="ct-leave-badge">${esc(lvDisp)}</span>` : (canEdit ? '<span class="ct-leave-hint">휴</span>' : '')}
             </td>
           `;
         }).join('');
 
         bodyRows.push(`
-          <tr>
-            <td class="ct-col-cat">
-              <span class="ct-cat-badge" style="--accent:${theme.accent};--row-bg:${theme.bg};">${esc(proj.category)}</span>
-            </td>
-            <td class="ct-col-proj ${hasBottleneck ? 'has-bottleneck' : ''}" data-hover-proj="${esc(proj.id)}">
-              <div class="ct-proj-cell-inner" ${canEdit ? `data-edit-project="${esc(proj.id)}"` : ''}>
-                <span class="ct-proj-title">${esc(proj.title)}</span>
-                <div class="ct-proj-meta-row">
-                  <span class="ct-proj-part-tag ${proj.part === 'video' ? 'badge-video' : 'badge-design'}">${proj.part === 'video' ? '영상' : '디자인'}</span>
-                  ${stageBadgeHtml}
-                  ${ddayBadge}
-                  ${total > 0 ? `<span class="ct-proj-prog">${done}/${total}</span>` : ''}
-                </div>
-                ${total > 0 ? `<div class="ct-proj-prog-track"><div class="ct-proj-prog-fill ${pct === 100 ? 'is-done' : ''}" style="width:${pct}%"></div></div>` : ''}
+          <tr class="ct-member-row ${sec.cls}">
+            <td colspan="2" class="ct-member-head-cell">
+              <div class="ct-member-head-inner">
+                <span class="ct-member-name-wrap">
+                  <span>${esc(member.name)}</span>
+                  ${partBadge}
+                </span>
+                ${canEdit ? `<button type="button" class="ct-add-proj-mini" data-add-proj-for="${esc(member.name)}" data-add-proj-part="${sec.key}">+ 프로젝트</button>` : ''}
               </div>
             </td>
-            ${dayTds}
+            ${leaveCells}
           </tr>
         `);
+
+        if (mProjects.length === 0) {
+          bodyRows.push(`
+            <tr>
+              <td colspan="2" class="ct-col-cat" style="color:var(--muted);font-size:11px;padding:8px;">프로젝트 없음</td>
+              <td colspan="${cols.length}" style="color:var(--muted);font-size:11px;padding:8px;">${canEdit ? '좌측 + 프로젝트로 행을 추가하세요.' : ''}</td>
+            </tr>
+          `);
+          continue;
+        }
+
+        for (const proj of mProjects) {
+          const theme = getCategoryTheme(proj.category);
+          const { total, done, pct, dday, activeStage, hasBottleneck } = getProjectDeadlineAndProgress(proj.id);
+          let ddayBadge = '';
+          if (dday !== null) {
+            const urgent = dday <= 2;
+            const lbl = dday < 0 ? `D+${Math.abs(dday)}` : dday === 0 ? '오늘마감' : `D-${dday}`;
+            ddayBadge = `<span class="ct-proj-dday ${urgent ? 'is-urgent' : ''}">${lbl}</span>`;
+          }
+          const stageBadgeHtml = activeStage
+            ? `<span class="ct-proj-stage ${activeStage.cls}">${esc(activeStage.label)}</span>`
+            : '';
+
+          const dayTds = cols.map((c) => {
+            if (c.type === 'note') {
+              const noteVal = proj.weeklyNotes?.[c.weekKey] || '';
+              const inner = isCompact
+                ? (noteVal ? `<span class="ct-compact-note-pin">비</span>` : (canEdit ? '<span class="ct-note-placeholder">+</span>' : ''))
+                : (noteVal ? esc(noteVal) : (canEdit ? '<span class="ct-note-placeholder">+ 주간 비고</span>' : ''));
+              return `
+                <td class="ct-col-note ct-note-cell"
+                    ${canEdit ? `data-edit-week-note="${esc(proj.id)}__${esc(c.weekKey)}"` : ''}
+                    ${noteVal ? `data-hover-note="${esc(proj.id)}__${esc(c.weekKey)}"` : ''}>
+                  ${inner}
+                </td>
+              `;
+            }
+
+            const cellKey = `${proj.id}__${c.date}`;
+            const cellTasks = tasksByKey.get(cellKey) || [];
+            const hasLeave = Boolean(state.leaves?.[`${member.name}__${c.date}`]);
+
+            let cellBodyHtml = '';
+            if (isCompact) {
+              cellBodyHtml = renderCompactCellHtml(cellTasks, cellKey, canEdit, isMonthRange);
+            } else {
+              const isAddingHere = canEdit && state.inlineCellKey === cellKey;
+              const chipsHtml = cellTasks.map((t) => renderDetailTaskChipHtml(t, canEdit)).join('');
+              const inlineAddHtml = isAddingHere
+                ? `
+                  <div class="ct-inline-input-wrap" data-inline-add-wrap="${esc(cellKey)}">
+                    <textarea class="ct-inline-textarea" data-inline-add-input="${esc(cellKey)}" rows="2" placeholder="업무 입력 후 Enter"></textarea>
+                    <div class="ct-inline-actions">
+                      <span class="ct-inline-hint">Enter 저장</span>
+                      <div class="ct-inline-btns">
+                        <button type="button" class="ct-inline-cancel" data-inline-cancel="1">취소</button>
+                        <button type="button" class="ct-inline-save" data-inline-add-save="${esc(cellKey)}">추가</button>
+                      </div>
+                    </div>
+                  </div>
+                `
+                : (canEdit ? `<button type="button" class="ct-cell-add-trigger" data-start-inline-add="${esc(cellKey)}">+ 추가</button>` : '');
+              cellBodyHtml = `<div class="ct-cell-stack">${chipsHtml}${inlineAddHtml}</div>`;
+            }
+
+            return `
+              <td class="ct-col-day ct-task-cell ${c.isWeekend ? 'is-weekend' : ''} ${c.date === today ? 'is-today' : ''} ${hasLeave ? 'is-leave-overlay' : ''}"
+                  data-drop-cell="${esc(cellKey)}"
+                  data-hover-cell="${esc(cellKey)}">
+                ${cellBodyHtml}
+              </td>
+            `;
+          }).join('');
+
+          bodyRows.push(`
+            <tr class="ct-proj-row ${hasBottleneck ? 'has-bottleneck' : ''}" style="--row-accent:${theme.accent};--row-bg:${theme.bg};">
+              <td class="ct-col-cat">
+                <span class="ct-cat-badge" style="--accent:${theme.accent};--row-bg:${theme.bg};">${esc(proj.category)}</span>
+              </td>
+              <td class="ct-col-proj ${hasBottleneck ? 'has-bottleneck' : ''}" data-hover-proj="${esc(proj.id)}">
+                <div class="ct-proj-cell-inner" ${canEdit ? `data-edit-project="${esc(proj.id)}"` : ''}>
+                  <span class="ct-proj-title">${esc(proj.title)}</span>
+                  <div class="ct-proj-meta-row">
+                    ${stageBadgeHtml}
+                    ${ddayBadge}
+                    ${total > 0 ? `<span class="ct-proj-prog">${done}/${total}</span>` : ''}
+                  </div>
+                  ${total > 0 ? `<div class="ct-proj-prog-track"><div class="ct-proj-prog-fill ${pct === 100 ? 'is-done' : ''}" style="width:${pct}%"></div></div>` : ''}
+                </div>
+              </td>
+              ${dayTds}
+            </tr>
+          `);
+        }
       }
     }
   }
@@ -504,7 +562,7 @@ function renderMobileTimeline(displayMembers, projects, tasks, canEdit, today) {
     });
 
     const curWeekKey = getWeekDates(today)[0];
-    const cardsHtml = sortedProjects.map((proj) => {
+    const renderProjCard = (proj) => {
       const theme = getCategoryTheme(proj.category);
       const { total, done, pct, dday, activeStage, hasBottleneck } = getProjectDeadlineAndProgress(proj.id);
       const mStagePill = activeStage
@@ -575,9 +633,28 @@ function renderMobileTimeline(displayMembers, projects, tasks, canEdit, today) {
           </div>
         </div>
       `;
-    }).join('');
+    };
 
-    wrap.innerHTML = `<div class="m-proj-overview-list">${cardsHtml}</div>`;
+    if (state.partFilter === 'all') {
+      const designProjs = sortedProjects.filter((p) => (p.part || 'design') === 'design');
+      const videoProjs = sortedProjects.filter((p) => p.part === 'video');
+      const secParts = [];
+      if (designProjs.length > 0) {
+        secParts.push(`
+          <div class="m-part-section-head is-design"><span>✦ 디자인 파트</span><small>${designProjs.length}개 프로젝트</small></div>
+          ${designProjs.map(renderProjCard).join('')}
+        `);
+      }
+      if (videoProjs.length > 0) {
+        secParts.push(`
+          <div class="m-part-section-head is-video"><span>▶ 영상 파트</span><small>${videoProjs.length}개 프로젝트</small></div>
+          ${videoProjs.map(renderProjCard).join('')}
+        `);
+      }
+      wrap.innerHTML = `<div class="m-proj-overview-list">${secParts.join('')}</div>`;
+    } else {
+      wrap.innerHTML = `<div class="m-proj-overview-list">${sortedProjects.map(renderProjCard).join('')}</div>`;
+    }
     return;
   }
 
@@ -619,39 +696,63 @@ function renderMobileTimeline(displayMembers, projects, tasks, canEdit, today) {
   const teamEv = state.teamEvents?.[selDate] || '';
   const teamBanner = teamEv ? `<div class="m-team-event-banner">팀일정 · ${esc(teamEv)}</div>` : '';
 
-  const memberCards = [];
-  for (const m of displayMembers) {
-    const mProjects = projects.filter((p) => p.assignee === m.name);
-    const leaveText = state.leaves?.[`${m.name}__${selDate}`] || '';
-    const dayProjBlocks = [];
+  const dayPartSections = state.partFilter === 'all'
+    ? [
+        { key: 'design', label: '디자인 파트', icon: '✦', cls: 'is-design' },
+        { key: 'video', label: '영상 파트', icon: '▶', cls: 'is-video' },
+      ]
+    : [
+        state.partFilter === 'video'
+          ? { key: 'video', label: '영상 파트', icon: '▶', cls: 'is-video' }
+          : { key: 'design', label: '디자인 파트', icon: '✦', cls: 'is-design' },
+      ];
 
-    for (const p of mProjects) {
-      const pTasks = tasks.filter((t) => t.projectId === p.id && t.date === selDate);
-      if (pTasks.length === 0) continue;
-      const theme = getCategoryTheme(p.category);
-      dayProjBlocks.push(`
-        <div class="m-proj-group">
-          <div class="m-proj-group-head">
-            <span class="ct-cat-badge" style="--accent:${theme.accent};--row-bg:${theme.bg};">${esc(p.category)} · ${esc(p.title)}</span>
-            ${canEdit ? `<button type="button" class="ct-add-proj-mini" data-quick-open-new-task="${esc(p.id)}__${esc(selDate)}">+ 작업</button>` : ''}
+  const memberCards = [];
+  for (const sec of dayPartSections) {
+    const secProjects = projects.filter((p) => (p.part || 'design') === sec.key);
+    const secMembers = displayMembers.filter((m) => (sec.key === 'video' ? m.flags?.isVideo : m.flags?.isDesign) || secProjects.some((p) => p.assignee === m.name));
+    const secCards = [];
+
+    for (const m of secMembers) {
+      const mProjects = secProjects.filter((p) => p.assignee === m.name);
+      const leaveText = state.leaves?.[`${m.name}__${selDate}`] || '';
+      const dayProjBlocks = [];
+
+      for (const p of mProjects) {
+        const pTasks = tasks.filter((t) => t.projectId === p.id && t.date === selDate);
+        if (pTasks.length === 0) continue;
+        const theme = getCategoryTheme(p.category);
+        dayProjBlocks.push(`
+          <div class="m-proj-group">
+            <div class="m-proj-group-head">
+              <span class="ct-cat-badge" style="--accent:${theme.accent};--row-bg:${theme.bg};">${esc(p.category)} · ${esc(p.title)}</span>
+              ${canEdit ? `<button type="button" class="ct-add-proj-mini" data-quick-open-new-task="${esc(p.id)}__${esc(selDate)}">+ 작업</button>` : ''}
+            </div>
+            ${pTasks.map((t) => renderDetailTaskChipHtml(t, canEdit)).join('')}
           </div>
-          ${pTasks.map((t) => renderDetailTaskChipHtml(t, canEdit)).join('')}
+        `);
+      }
+
+      if (dayProjBlocks.length === 0 && !leaveText) continue;
+      secCards.push(`
+        <div class="m-member-card">
+          <div class="m-member-card-head">
+            <span>${esc(m.name)}</span>
+            ${leaveText ? `<span class="ct-leave-badge">${esc(leaveText)}</span>` : ''}
+          </div>
+          <div class="m-member-card-body">
+            ${dayProjBlocks.join('') || '<div style="font-size:11.5px;color:var(--muted);">휴무일입니다.</div>'}
+          </div>
         </div>
       `);
     }
 
-    if (dayProjBlocks.length === 0 && !leaveText) continue;
-    memberCards.push(`
-      <div class="m-member-card">
-        <div class="m-member-card-head">
-          <span>${esc(m.name)}</span>
-          ${leaveText ? `<span class="ct-leave-badge">${esc(leaveText)}</span>` : ''}
-        </div>
-        <div class="m-member-card-body">
-          ${dayProjBlocks.join('') || '<div style="font-size:11.5px;color:var(--muted);">휴무일입니다.</div>'}
-        </div>
-      </div>
-    `);
+    if (secCards.length > 0) {
+      if (state.partFilter === 'all') {
+        memberCards.push(`<div class="m-part-section-head ${sec.cls}"><span>${sec.icon} ${sec.label}</span><small>${secCards.length}명</small></div>`);
+      }
+      memberCards.push(...secCards);
+    }
   }
 
   wrap.innerHTML = `
@@ -1043,7 +1144,7 @@ export function bindTimelineEvents(switchTabFn) {
     }
 
     const addProjBtn = t.closest('[data-add-proj-for]');
-    if (addProjBtn && canEdit) { openProjectModal('', addProjBtn.dataset.addProjFor); return; }
+    if (addProjBtn && canEdit) { openProjectModal('', addProjBtn.dataset.addProjFor, addProjBtn.dataset.addProjPart || ''); return; }
     const editProjBtn = t.closest('[data-edit-project]');
     if (editProjBtn && canEdit) { openProjectModal(editProjBtn.dataset.editProject); return; }
 

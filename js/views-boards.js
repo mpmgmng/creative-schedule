@@ -1,7 +1,9 @@
 // MPMG MUSIC Creative Calendar v1 — js/views-boards.js
-import { $, ROLE_LABELS, TEAM_META, state } from './firebase-state.js?v=3.7';
+import { $, ROLE_LABELS, TEAM_META, state } from './firebase-state.js?v=3.8';
 import {
+  canConfirmCreativeTask,
   canEditCreativeBoard,
+  canViewAllCreativeTeamTasks,
   canManageCreativeTeam,
   copyTextToClipboard,
   esc,
@@ -16,8 +18,10 @@ import {
   getNextTaskStatus,
   getStatusMeta,
   getTodayKstStr,
+  getWeekDates,
+  isAdminRole,
   showToast,
-} from './utils.js?v=3.7';
+} from './utils.js?v=3.8';
 import {
   ensureRoadmapYearInitialized,
   saveCreativeConfigPatch,
@@ -30,13 +34,13 @@ import {
   importRealDesignSheetData,
   parseCreativeSheetTsv,
   runLiveCreativeSheetSync,
-} from './data-sync.js?v=3.7';
+} from './data-sync.js?v=3.8';
 import {
   getCreativeBriefingData,
   getCreativeLeadEmails,
   getEmailByStaffName,
   sendCreativeInAppNotif,
-} from './notifications.js?v=3.7';
+} from './notifications.js?v=3.8';
 import {
   closeModal,
   openModal,
@@ -44,7 +48,7 @@ import {
   openRequestModal,
   openTaskModal,
   showAppConfirm,
-} from './modals.js?v=3.7';
+} from './modals.js?v=3.8';
 
 // =========================================================
 // 탭 2: 내 작업 · 마감 관리
@@ -86,39 +90,169 @@ function scrollMyTasksToToday({ behavior = 'smooth', highlight = true, notifyEmp
   return false;
 }
 
+function getScopedOpenTasksForMyTab(user) {
+  const canAll = canViewAllCreativeTeamTasks(user);
+  const flags = getMemberCreativeFlags(user);
+  const hasOwnCreativePart = flags.isDesign || flags.isVideo || flags.isCreativeLead;
+  const effectiveScope = !canAll
+    ? 'mine'
+    : (!hasOwnCreativePart ? 'all' : (state.myTasksScope === 'mine' ? 'mine' : 'all'));
+
+  const allOpen = (state.tasks || []).filter((t) => t && t.status !== 'done');
+  let baseList = effectiveScope === 'all'
+    ? allOpen.slice()
+    : allOpen.filter((t) => t.assignee === user.name);
+
+  if (effectiveScope === 'all') {
+    if (state.myTasksPart !== 'all') {
+      baseList = baseList.filter((t) => (t.part || 'design') === state.myTasksPart);
+    }
+    if (state.myTasksMember) {
+      baseList = baseList.filter((t) => t.assignee === state.myTasksMember);
+    }
+  }
+
+  let filtered = baseList.slice();
+  if (state.myTasksStatusFilter === 'confirm') {
+    filtered = filtered.filter((t) => t.status === 'confirm' || t.status === 'revision');
+  } else if (state.myTasksStatusFilter === 'urgent') {
+    filtered = filtered.filter((t) => {
+      const ref = t.dueDate || (t.isDeadline ? t.date : '');
+      const d = getDdayDiff(ref);
+      return d !== null && d <= 3;
+    });
+  }
+
+  filtered.sort((a, b) => String(a.dueDate || a.date).localeCompare(String(b.dueDate || b.date)));
+  return { canAll, hasOwnCreativePart, effectiveScope, baseList, filtered, allOpen };
+}
+
 export function renderMyTasksTab() {
   const user = getEffectiveUser();
   if (!user) return;
-  const data = getCreativeBriefingData(user);
-  const myOpen = state.tasks
-    .filter((t) => t.assignee === user.name && t.status !== 'done')
-    .sort((a, b) => String(a.dueDate || a.date).localeCompare(String(b.dueDate || b.date)));
+  const today = getTodayKstStr();
+  const weekEnd = getWeekDates(today)[6];
+  const { canAll, hasOwnCreativePart, effectiveScope, baseList, filtered, allOpen } = getScopedOpenTasksForMyTab(user);
 
   const teamInfo = TEAM_META[user.team || 'none'] || null;
   const teamBadgeHtml = teamInfo
     ? `<span class="uc-team ${teamInfo.cls}">${esc(teamInfo.label)}</span>`
     : '';
-  $('myTasksTitle').innerHTML = `${teamBadgeHtml}<span>${esc(user.name)} 님 작업 · 마감</span>`;
-  $('myTasksCountBadge').textContent = `진행 ${myOpen.length}건`;
 
-  const statDetail = data.overdueCount > 0
-    ? `지연 ${data.overdueCount} · 컨펌 ${data.confirmCount}`
-    : `컨펌 ${data.confirmCount} · 요청 ${data.openReqCount}`;
+  if (effectiveScope === 'all') {
+    const scopeTitle = state.myTasksMember
+      ? `${state.myTasksMember} 님 작업 · 마감`
+      : state.myTasksPart === 'design'
+        ? '디자인 파트 전체 작업'
+        : state.myTasksPart === 'video'
+          ? '영상 파트 전체 작업'
+          : '크리에이티브 팀 전체 작업';
+    $('myTasksTitle').innerHTML = `${teamBadgeHtml}<span>${esc(scopeTitle)}</span>`;
+  } else {
+    $('myTasksTitle').innerHTML = `${teamBadgeHtml}<span>${esc(user.name)} 님 작업 · 마감</span>`;
+  }
+  $('myTasksCountBadge').textContent = `진행 ${filtered.length}건`;
+
+  const todayTasks = filtered.filter((t) => t.date === today || t.dueDate === today);
+  const weekDeadlines = filtered.filter((t) => {
+    const ref = t.dueDate || (t.isDeadline ? t.date : '');
+    return ref && ref <= weekEnd;
+  });
+  const overdueCount = filtered.filter((t) => {
+    const ref = t.dueDate || (t.isDeadline ? t.date : '');
+    return ref && ref < today;
+  }).length;
+  const confirmCount = filtered.filter((t) => t.status === 'confirm' || t.status === 'revision').length;
+  const openReqCount = (state.requests || []).filter((r) => r.status === 'open').length;
+
+  const statDetail = overdueCount > 0
+    ? `지연 ${overdueCount} · 컨펌 ${confirmCount}`
+    : `컨펌 ${confirmCount} · 요청 ${openReqCount}`;
 
   $('myTasksSummaryStrip').innerHTML = `
-    <button type="button" class="my-today-action-btn ${data.todayTasks.length > 0 ? 'has-items' : ''}" data-my-jump-today="1" title="오늘 할 일 위치로 바로 이동">
+    <button type="button" class="my-today-action-btn ${todayTasks.length > 0 ? 'has-items' : ''}" data-my-jump-today="1" title="오늘 할 일 위치로 바로 이동">
       <span class="my-today-btn-label">오늘 할 일</span>
-      <span class="my-today-btn-count">${data.todayTasks.length}건</span>
+      <span class="my-today-btn-count">${todayTasks.length}건</span>
       <span class="my-today-btn-arrow" aria-hidden="true">↓</span>
     </button>
     <div class="my-month-stat-bar" aria-label="이번주 마감 및 현황 요약">
-      <span class="my-month-stat-total">이번주 마감 <strong>${data.weekDeadlines.length}건</strong></span>
+      <span class="my-month-stat-total">이번주 마감 <strong>${weekDeadlines.length}건</strong></span>
       <span class="my-month-stat-sep" aria-hidden="true"></span>
       <span class="my-month-stat-detail">${esc(statDetail)}</span>
     </div>
   `;
 
+  // [v3.8] 크리에이티브 LEADER + 관리자(총괄·부관리자) 전용 팀원 전체 모아보기 필터 바
+  const teamCtrlEl = $('myTasksTeamControls');
+  if (teamCtrlEl) {
+    if (!canAll) {
+      teamCtrlEl.classList.add('hidden');
+      teamCtrlEl.innerHTML = '';
+    } else {
+      teamCtrlEl.classList.remove('hidden');
+      const scopeSegHtml = hasOwnCreativePart
+        ? `
+          <div class="seg-group" role="tablist" aria-label="작업 범위">
+            <button type="button" class="seg-btn ${effectiveScope === 'all' ? 'active' : ''}" data-mt-scope="all">전체 팀원</button>
+            <button type="button" class="seg-btn ${effectiveScope === 'mine' ? 'active' : ''}" data-mt-scope="mine">내 작업만</button>
+          </div>
+        `
+        : '';
+
+      const partSegHtml = effectiveScope === 'all'
+        ? `
+          <div class="seg-group" role="tablist" aria-label="파트 필터">
+            <button type="button" class="seg-btn ${state.myTasksPart === 'all' ? 'active' : ''}" data-mt-part="all">전체</button>
+            <button type="button" class="seg-btn ${state.myTasksPart === 'design' ? 'active' : ''}" data-mt-part="design">디자인</button>
+            <button type="button" class="seg-btn ${state.myTasksPart === 'video' ? 'active' : ''}" data-mt-part="video">영상</button>
+          </div>
+        `
+        : '';
+
+      const statusChipsHtml = `
+        <button type="button" class="chip ${state.myTasksStatusFilter === 'all' ? 'active' : ''}" data-mt-status="all">전체 ${baseList.length}</button>
+        <button type="button" class="chip warn ${state.myTasksStatusFilter === 'confirm' ? 'active' : ''}" data-mt-status="confirm">컨펌·수정 ${baseList.filter((t) => t.status === 'confirm' || t.status === 'revision').length}</button>
+        <button type="button" class="chip danger ${state.myTasksStatusFilter === 'urgent' ? 'active' : ''}" data-mt-status="urgent">마감 임박 ${baseList.filter((t) => { const d = getDdayDiff(t.dueDate || (t.isDeadline ? t.date : '')); return d !== null && d <= 3; }).length}</button>
+      `;
+
+      let memberRowHtml = '';
+      if (effectiveScope === 'all') {
+        const partScopedOpen = state.myTasksPart === 'all'
+          ? allOpen
+          : allOpen.filter((t) => (t.part || 'design') === state.myTasksPart);
+        const countByName = new Map();
+        for (const t of partScopedOpen) {
+          if (!t.assignee) continue;
+          countByName.set(t.assignee, (countByName.get(t.assignee) || 0) + 1);
+        }
+        const creativeMemberNames = getCreativeMembers()
+          .filter((m) => state.myTasksPart === 'all' || (state.myTasksPart === 'video' ? m.flags.isVideo : m.flags.isDesign))
+          .map((m) => m.name);
+        const allNames = Array.from(new Set([...creativeMemberNames, ...countByName.keys()]));
+
+        memberRowHtml = `
+          <div class="my-team-member-chips">
+            <button type="button" class="chip ${!state.myTasksMember ? 'active' : ''}" data-mt-member="">전체 팀원 <span class="mt-cnt">${partScopedOpen.length}</span></button>
+            ${allNames.map((nm) => `
+              <button type="button" class="chip ${state.myTasksMember === nm ? 'active' : ''}" data-mt-member="${esc(nm)}">${esc(nm)} <span class="mt-cnt">${countByName.get(nm) || 0}</span></button>
+            `).join('')}
+          </div>
+        `;
+      }
+
+      teamCtrlEl.innerHTML = `
+        <div class="my-team-filter-row">
+          ${scopeSegHtml}
+          ${partSegHtml}
+          <div class="my-team-status-chips">${statusChipsHtml}</div>
+        </div>
+        ${memberRowHtml}
+      `;
+    }
+  }
+
   const canEdit = canEditCreativeBoard(user);
+  const showAssigneeBadge = effectiveScope === 'all';
   const renderRow = (t) => {
     const theme = getCategoryTheme(t.category);
     const st = getStatusMeta(t.status);
@@ -127,11 +261,15 @@ export function renderMyTasksTab() {
     const ddayTag = dday !== null
       ? `<span class="badge ${dday <= 0 ? 'badge-danger' : dday <= 3 ? 'badge-warn' : 'badge-info'}">${dday < 0 ? `D+${Math.abs(dday)}` : dday === 0 ? '오늘 마감' : `D-${dday}`}</span>`
       : '';
+    const ownerChip = showAssigneeBadge && t.assignee
+      ? `<span class="my-task-owner-pill">${esc(t.assignee)}</span><span class="ct-proj-part-tag ${t.part === 'video' ? 'badge-video' : 'badge-design'}">${t.part === 'video' ? '영상' : '디자인'}</span>`
+      : '';
     return `
       <div class="my-task-row" style="--accent:${theme.accent};--row-bg:${theme.bg};" data-open-task-card="${esc(t.id)}">
         <div class="board-item-main">
           <div class="board-item-title">${t.isDeadline ? '<span class="my-task-star">★</span>' : ''}${esc(t.category ? `[${t.category}] ` : '')}${esc(t.text)}</div>
           <div class="board-item-sub">
+            ${ownerChip}
             <span>작업일 ${esc(formatShortDate(t.date))}</span>
             ${t.dueDate ? `<span>· 마감 ${esc(formatShortDate(t.dueDate))}</span>` : ''}
             ${ddayTag}
@@ -146,16 +284,20 @@ export function renderMyTasksTab() {
     `;
   };
 
-  const todayIdSet = new Set(data.todayTasks.map((t) => t.id));
-  const todayList = myOpen.filter((t) => todayIdSet.has(t.id));
-  const urgentList = myOpen.filter((t) => {
-    if (todayIdSet.has(t.id)) return false;
+  const todayIdSet = new Set(todayTasks.map((t) => t.id));
+  const todayList = filtered.filter((t) => todayIdSet.has(t.id));
+  const confirmList = canAll
+    ? filtered.filter((t) => !todayIdSet.has(t.id) && (t.status === 'confirm' || t.status === 'revision'))
+    : [];
+  const confirmIdSet = new Set(confirmList.map((t) => t.id));
+  const urgentList = filtered.filter((t) => {
+    if (todayIdSet.has(t.id) || confirmIdSet.has(t.id)) return false;
     const ref = t.dueDate || (t.isDeadline ? t.date : '');
     const d = getDdayDiff(ref);
     return d !== null && d <= 3;
   });
   const urgentIdSet = new Set(urgentList.map((t) => t.id));
-  const restList = myOpen.filter((t) => !todayIdSet.has(t.id) && !urgentIdSet.has(t.id));
+  const restList = filtered.filter((t) => !todayIdSet.has(t.id) && !confirmIdSet.has(t.id) && !urgentIdSet.has(t.id));
 
   const renderGroupBlock = (groupKey, title, items, extraCls = '') => {
     if (items.length === 0) return '';
@@ -170,11 +312,12 @@ export function renderMyTasksTab() {
     `;
   };
 
-  $('myTasksBody').innerHTML = myOpen.length === 0
-    ? '<div class="grouped-empty-state">진행 중인 배정 작업이 없습니다.</div>'
+  $('myTasksBody').innerHTML = filtered.length === 0
+    ? '<div class="grouped-empty-state">조건에 맞는 진행 중 작업이 없습니다.</div>'
     : `
       <div class="my-task-groups">
-        ${renderGroupBlock('today', `오늘 할 일 · ${formatShortDate(data.today)}`, todayList, 'is-today-block')}
+        ${renderGroupBlock('today', `오늘 할 일 · ${formatShortDate(today)}`, todayList, 'is-today-block')}
+        ${renderGroupBlock('confirm', '컨펌 · 수정 대기', confirmList, 'is-confirm-block')}
         ${renderGroupBlock('urgent', '마감 임박 · 지연', urgentList, 'is-urgent-block')}
         ${renderGroupBlock('rest', '진행 중 작업', restList)}
       </div>
@@ -414,6 +557,38 @@ export function bindBoardsEvents(switchTabFn) {
     }
   });
 
+  // 크리에이티브 LEADER·관리자 팀원 전체 작업 모아보기 필터
+  $('myTasksTeamControls')?.addEventListener('click', (e) => {
+    const scopeBtn = e.target.closest('[data-mt-scope]');
+    if (scopeBtn) {
+      state.myTasksScope = scopeBtn.dataset.mtScope === 'mine' ? 'mine' : 'all';
+      if (state.myTasksScope === 'mine') {
+        state.myTasksMember = '';
+        state.myTasksPart = 'all';
+      }
+      renderMyTasksTab();
+      return;
+    }
+    const partBtn = e.target.closest('[data-mt-part]');
+    if (partBtn) {
+      state.myTasksPart = partBtn.dataset.mtPart || 'all';
+      state.myTasksMember = '';
+      renderMyTasksTab();
+      return;
+    }
+    const statusBtn = e.target.closest('[data-mt-status]');
+    if (statusBtn) {
+      state.myTasksStatusFilter = statusBtn.dataset.mtStatus || 'all';
+      renderMyTasksTab();
+      return;
+    }
+    const memBtn = e.target.closest('[data-mt-member]');
+    if (memBtn) {
+      state.myTasksMember = memBtn.dataset.mtMember || '';
+      renderMyTasksTab();
+    }
+  });
+
   // 내 작업 카드 클릭 & 상태 배지 원클릭 전환
   $('myTasksBody')?.addEventListener('click', async (e) => {
     const cycleBtn = e.target.closest('[data-my-cycle-status]');
@@ -449,22 +624,38 @@ export function bindBoardsEvents(switchTabFn) {
     if (card) openTaskModal(card.dataset.openTaskCard);
   });
 
-  // 오늘 내 업무 복사
+  // 오늘 업무 브리핑 복사 (팀 모아보기/개인 보기 자동 대응)
   $('btnCopyMyCreativeBriefing')?.addEventListener('click', async () => {
     const user = getEffectiveUser();
     if (!user) return;
-    const data = getCreativeBriefingData(user);
-    const lines = [`[${formatShortDate(data.today)} ${user.name} 크리에이티브 업무 브리핑]`];
-    if (data.todayTasks.length > 0) {
+    const today = getTodayKstStr();
+    const weekEnd = getWeekDates(today)[6];
+    const { effectiveScope, filtered } = getScopedOpenTasksForMyTab(user);
+    const todayItems = filtered.filter((t) => t.date === today || t.dueDate === today);
+    const weekItems = filtered.filter((t) => {
+      const ref = t.dueDate || (t.isDeadline ? t.date : '');
+      return ref && ref <= weekEnd;
+    });
+    const headOwner = effectiveScope === 'all'
+      ? (state.myTasksMember || '크리에이티브 팀 전체')
+      : user.name;
+    const lines = [`[${formatShortDate(today)} ${headOwner} 크리에이티브 업무 브리핑]`];
+    if (todayItems.length > 0) {
       lines.push('\n• 오늘 할 일');
-      data.todayTasks.forEach((t) => lines.push(`  - [${t.category}] ${t.text} (${getStatusMeta(t.status).label})`));
+      todayItems.forEach((t) => {
+        const who = effectiveScope === 'all' && t.assignee ? `${t.assignee} · ` : '';
+        lines.push(`  - ${who}[${t.category}] ${t.text} (${getStatusMeta(t.status).label})`);
+      });
     }
-    if (data.weekDeadlines.length > 0) {
+    if (weekItems.length > 0) {
       lines.push('\n• 이번주 마감');
-      data.weekDeadlines.forEach((t) => lines.push(`  - ${formatShortDate(t.dueDate || t.date)} [${t.category}] ${t.text}`));
+      weekItems.forEach((t) => {
+        const who = effectiveScope === 'all' && t.assignee ? `${t.assignee} · ` : '';
+        lines.push(`  - ${formatShortDate(t.dueDate || t.date)} ${who}[${t.category}] ${t.text}`);
+      });
     }
     const ok = await copyTextToClipboard(lines.join('\n'));
-    showToast(ok ? '오늘 업무 브리핑이 복사되었습니다.' : '복사에 실패했습니다.', ok ? 'default' : 'warn');
+    showToast(ok ? '업무 브리핑이 복사되었습니다.' : '복사에 실패했습니다.', ok ? 'default' : 'warn');
   });
 
   // 요청업무 필터 & 원클릭 배정
@@ -531,6 +722,8 @@ export function bindBoardsEvents(switchTabFn) {
 
   // 로드맵 셀 클릭 & 기본 생성
   $('roadmapWrap')?.addEventListener('click', async (e) => {
+    const user = getEffectiveUser();
+    if (!canEditCreativeBoard(user)) return;
     if (e.target.closest('#btnInitRoadmapYear')) {
       await ensureRoadmapYearInitialized(state.roadmapYear);
       showToast(`${state.roadmapYear}년 기본 로드맵이 생성되었습니다.`);

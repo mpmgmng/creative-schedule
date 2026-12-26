@@ -15,15 +15,15 @@ import {
   updateDoc,
   where,
   writeBatch,
-} from './firebase-state.js?v=3.7';
+} from './firebase-state.js?v=3.8';
 import {
   getCreativeMembers,
   getEffectiveUser,
   getTodayKstStr,
   shiftDateStr,
   showToast,
-} from './utils.js?v=3.7';
-import { maybeTrigger10AmCreativeBriefing, startCreativeNotifListener, stopCreativeNotifListener } from './notifications.js?v=3.7';
+} from './utils.js?v=3.8';
+import { maybeTrigger10AmCreativeBriefing, startCreativeNotifListener, stopCreativeNotifListener } from './notifications.js?v=3.8';
 
 let renderCallback = null;
 let renderFrame = 0;
@@ -232,6 +232,12 @@ export function stopRealtimeListeners() {
   state.deadlineOnly = false;
   state.searchQuery = '';
   state.reqFilter = 'open';
+  state.myTasksScope = 'all';
+  state.myTasksPart = 'all';
+  state.myTasksMember = '';
+  state.myTasksStatusFilter = 'all';
+  state.releaseNotes = [];
+  state.releaseLatestVer = '';
   state.staffTeamFilter = 'all';
   state.staffSearch = '';
   state.inlineCellKey = '';

@@ -7,7 +7,7 @@ import {
   TASK_STATUS_LIST,
   appRuntime,
   state,
-} from './firebase-state.js?v=3.7';
+} from './firebase-state.js?v=3.8';
 import {
   canEditCreativeBoard,
   canManageCreativeTeam,
@@ -19,7 +19,7 @@ import {
   getTodayKstStr,
   shiftDateStr,
   showToast,
-} from './utils.js?v=3.7';
+} from './utils.js?v=3.8';
 import {
   deleteCreativeProject,
   deleteCreativeRequest,
@@ -31,12 +31,12 @@ import {
   saveCreativeTask,
   saveProjectWeeklyNote,
   saveRoadmapCell,
-} from './data-sync.js?v=3.7';
+} from './data-sync.js?v=3.8';
 import {
   getCreativeLeadEmails,
   getEmailByStaffName,
   sendCreativeInAppNotif,
-} from './notifications.js?v=3.7';
+} from './notifications.js?v=3.8';
 
 export function getTopOpenModal() {
   const openList = Array.from(document.querySelectorAll('.modal-backdrop:not(.hidden)'));
@@ -172,7 +172,7 @@ export function openTaskModal(taskId = '', preset = {}) {
   openModal('taskModal');
 }
 
-export function openProjectModal(projId = '', presetAssignee = '') {
+export function openProjectModal(projId = '', presetAssignee = '', presetPart = '') {
   const existing = projId ? state.projects.find((p) => p.id === projId) : null;
   const members = getCreativeMembers();
   const user = getEffectiveUser();
@@ -190,7 +190,7 @@ export function openProjectModal(projId = '', presetAssignee = '') {
   $('projectModalTitle').textContent = existing ? '프로젝트 수정' : '새 프로젝트 행 추가';
   $('pfAssignee').value = existing?.assignee || presetAssignee || names[0] || '';
   $('pfCategory').value = existing?.category || '소란';
-  $('pfPart').value = existing?.part || 'design';
+  $('pfPart').value = existing?.part || presetPart || 'design';
   $('pfTitle').value = existing?.title || '';
   $('btnDeleteProject').classList.toggle('hidden', !existing);
   openModal('projectModal');

@@ -182,6 +182,8 @@ export const state = {
   requests: [],
   roadmapByYear: {}, // { [year]: { rows: [...] } }
   notifications: [],
+  releaseNotes: [],
+  releaseLatestVer: '',
 
   // UI View State
   activeTab: 'timeline',
@@ -197,6 +199,10 @@ export const state = {
   deadlineOnly: false,
   searchQuery: '',
   reqFilter: 'open', // 'open' | 'assigned' | 'done'
+  myTasksScope: 'all', // 'all' | 'mine' (팀장·관리자용 전체/내 작업 전환)
+  myTasksPart: 'all', // 'all' | 'design' | 'video'
+  myTasksMember: '', // '' | 특정 팀원 이름
+  myTasksStatusFilter: 'all', // 'all' | 'confirm' | 'urgent'
   staffTeamFilter: 'all',
   staffSearch: '',
 

@@ -2184,3 +2184,146 @@ a.app-sw-item:hover {
   }
   .my-month-stat-detail { font-size: 11px; }
 }
+
+/* =========================================================
+   [v3.8] 시점 전환 바 매니지먼트 v68 100% 통일 · 공지사항 모달 스타일
+   ========================================================= */
+.impersonate-bar {
+  background: #1e293b;
+  color: #f8fafc;
+  padding: 8px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12.5px;
+}
+.imp-label {
+  white-space: nowrap;
+  font-weight: 700;
+  color: #f8fafc;
+}
+.impersonate-chips {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  max-width: calc(100vw - 110px);
+}
+.imp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid #475569;
+  background: #0f172a;
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.15;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.imp-chip:hover {
+  border-color: #94a3b8;
+  color: #ffffff;
+}
+.imp-chip.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+  font-weight: 700;
+}
+.chip-team-dot {
+  margin-right: 0;
+}
+.chip-team-dot.team-mpmgmusic {
+  background: #818cf8;
+}
+.imp-chip.active .chip-team-dot {
+  background: #ffffff !important;
+}
+
+/* 공지사항 · 업데이트 소식 모달 (매니지먼트 v68 동일) */
+.top-icon-badge.is-brand {
+  background: var(--brand-mpmg);
+}
+.rn-editor-box {
+  padding: 12px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+}
+.rn-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 58vh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.rn-card {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.rn-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.rn-ver-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: var(--brand-mpmg);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+}
+.rn-content {
+  font-size: 13px;
+  color: #334155;
+  line-height: 1.6;
+  white-space: pre-line;
+  word-break: keep-all;
+}
+.btn-ghost-danger {
+  border-color: rgba(220, 38, 38, 0.3);
+  color: var(--danger);
+  background: transparent;
+}
+@media (max-width: 960px) {
+  .modal.modal-release-notes {
+    min-height: 52dvh;
+    max-height: 88dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .modal.modal-release-notes .sheet-handle,
+  .modal.modal-release-notes .modal-head,
+  .modal.modal-release-notes .rn-editor-box {
+    flex-shrink: 0;
+  }
+  .modal.modal-release-notes .rn-list {
+    flex: 1 1 0%;
+    min-height: 0;
+    max-height: none;
+    padding-bottom: 6px;
+  }
+}

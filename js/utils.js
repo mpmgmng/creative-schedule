@@ -9,7 +9,7 @@ import {
   THEME_MOON_SVG,
   THEME_SUN_SVG,
   state,
-} from './firebase-state.js?v=3.7';
+} from './firebase-state.js?v=3.8';
 
 export function esc(str) {
   return String(str ?? '')
@@ -209,15 +209,32 @@ export function getUserCreativeRole(user) {
   return 'requester';
 }
 
+export function canConfirmCreativeTask(user) {
+  if (!user) return false;
+  if (isAdminRole(user.role)) return true;
+  return getMemberCreativeFlags(user).isCreativeLead;
+}
+
 export function canEditCreativeBoard(user) {
-  const r = getUserCreativeRole(user);
-  return r === 'admin' || r === 'creative_lead' || r === 'creator';
+  if (!user) return false;
+  if (isAdminRole(user.role)) return true;
+  const flags = getMemberCreativeFlags(user);
+  return flags.isDesign || flags.isVideo || flags.isCreativeLead;
+}
+
+export function canAccessCreativeWorkTabs(user) {
+  // 내 작업·마감 및 요청업무 탭: 디자이너·영상 담당자, 크리에이티브 LEADER, 총괄/부관리자만 접근 (타팀 및 타팀 팀장 제외)
+  return canEditCreativeBoard(user);
+}
+
+export function canViewAllCreativeTeamTasks(user) {
+  // 팀원 전체 작업 모아보기: 크리에이티브 LEADER 및 관리자(총괄·부관리자) 전원
+  return canConfirmCreativeTask(user);
 }
 
 export function canManageCreativeTeam(user) {
   if (!user) return false;
-  const r = getUserCreativeRole(user);
-  return r === 'admin' || user.role === 'subadmin' || r === 'creative_lead';
+  return canConfirmCreativeTask(user);
 }
 
 export function getCreativeMembers() {
