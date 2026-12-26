@@ -110,10 +110,10 @@ export const ROLE_LABELS = {
 export const SHORT_ROLE_LABELS = {
   admin: '총괄',
   subadmin: '부관리자',
-  lead: '팀장',
-  manager: '팀장',
+  lead: 'LEADER',
+  manager: 'LEADER',
   member: '팀원',
-  viewer: '열람',
+  viewer: '열람자',
 };
 
 export const CREATIVE_CATEGORIES = [
@@ -168,6 +168,7 @@ export const state = {
   impersonateEmail: '',
   staffList: [],
   staffLoaded: false,
+  tasksLoaded: false,
   creativeConfig: {
     members: {}, // { [emailLower]: { isDesign: bool, isVideo: bool, isCreativeLead: bool } }
     notice: '*공지사항* 업무 셀 클릭으로 즉시 추가 · 상태 배지 클릭으로 원클릭 전환',
@@ -212,6 +213,7 @@ export const state = {
 };
 
 export const appRuntime = {
+  ignoringPopstateCount: 0,
   activeDialogResolver: null,
   activeDialogCancelVal: false,
   taskFormStatus: 'working',

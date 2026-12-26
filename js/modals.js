@@ -7,7 +7,7 @@ import {
   TASK_STATUS_LIST,
   appRuntime,
   state,
-} from './firebase-state.js?v=3.3';
+} from './firebase-state.js?v=3.5';
 import {
   canEditCreativeBoard,
   canManageCreativeTeam,
@@ -19,7 +19,7 @@ import {
   getTodayKstStr,
   shiftDateStr,
   showToast,
-} from './utils.js?v=3.3';
+} from './utils.js?v=3.5';
 import {
   deleteCreativeProject,
   deleteCreativeRequest,
@@ -31,26 +31,44 @@ import {
   saveCreativeTask,
   saveProjectWeeklyNote,
   saveRoadmapCell,
-} from './data-sync.js?v=3.3';
+} from './data-sync.js?v=3.5';
 import {
   getCreativeLeadEmails,
   getEmailByStaffName,
   sendCreativeInAppNotif,
-} from './notifications.js?v=3.3';
+} from './notifications.js?v=3.5';
+
+export function getTopOpenModal() {
+  const openList = Array.from(document.querySelectorAll('.modal-backdrop:not(.hidden)'));
+  return openList.length > 0 ? openList[openList.length - 1] : null;
+}
 
 export function openModal(id) {
   const el = $(id);
-  if (!el) return;
+  if (!el || !el.classList.contains('hidden')) return;
   el.classList.remove('hidden');
   document.body.classList.add('modal-open');
+  try {
+    history.pushState({ modalId: id, tab: state.activeTab }, '');
+  } catch (_) {}
 }
 
-export function closeModal(id) {
+export function closeModal(id, fromPopstate = false) {
   const el = $(id);
   if (!el || el.classList.contains('hidden')) return;
+  const sheet = el.querySelector('.modal');
+  if (sheet) {
+    sheet.style.transform = '';
+    sheet.style.transition = '';
+  }
+  el.style.backgroundColor = '';
   el.classList.add('hidden');
   const anyOpen = document.querySelector('.modal-backdrop:not(.hidden)') !== null;
   document.body.classList.toggle('modal-open', anyOpen);
+  if (!fromPopstate && history.state?.modalId === id) {
+    appRuntime.ignoringPopstateCount++;
+    try { history.back(); } catch (_) {}
+  }
   if (id === 'appDialogModal' && appRuntime.activeDialogResolver) {
     const res = appRuntime.activeDialogResolver;
     appRuntime.activeDialogResolver = null;
@@ -74,9 +92,21 @@ export function showAppConfirm(message, { title = 'MPMG MUSIC 크리에이티브
 }
 
 function renderTaskFormPills(canEdit) {
-  $('tfStatusPills').innerHTML = TASK_STATUS_LIST.map((s) => `
-    <button type="button" class="pick-pill ${appRuntime.taskFormStatus === s.key ? 'active' : ''}" data-pick-status="${s.key}" ${canEdit ? '' : 'disabled'}>${esc(s.label)}</button>
-  `).join('');
+  const curIdx = Math.max(0, TASK_STATUS_LIST.findIndex((s) => s.key === appRuntime.taskFormStatus));
+  const statusEl = $('tfStatusPills');
+  if (statusEl) {
+    statusEl.classList.add('workflow-stepper');
+    statusEl.innerHTML = TASK_STATUS_LIST.map((s, idx) => {
+      const isActive = appRuntime.taskFormStatus === s.key;
+      const isPassed = idx < curIdx && appRuntime.taskFormStatus !== 'revision';
+      return `
+        <button type="button" class="wf-step-btn ${s.cls} ${isActive ? 'is-active' : ''} ${isPassed ? 'is-passed' : ''}" data-pick-status="${s.key}" ${canEdit ? '' : 'disabled'}>
+          <span class="wf-step-num">${isPassed ? '✓' : idx + 1}</span>
+          <span class="wf-step-lbl">${esc(s.label)}</span>
+        </button>
+      `;
+    }).join('');
+  }
 
   const tagSet = new Set(appRuntime.taskFormTags || []);
   $('tfTagPills').innerHTML = CREATIVE_TAGS.map((tg) => `

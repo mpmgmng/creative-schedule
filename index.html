@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko" data-app-version="3.3">
+<html lang="ko" data-app-version="3.5">
 <head>
   <meta charset="UTF-8" />
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
@@ -31,9 +31,9 @@
   <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <title>MPMG MUSIC 크리에이티브 캘린더</title>
-  <link rel="stylesheet" href="./css/base.css?v=3.3" />
-  <link rel="stylesheet" href="./css/timeline.css?v=3.3" />
-  <link rel="stylesheet" href="./css/dark.css?v=3.3" />
+  <link rel="stylesheet" href="./css/base.css?v=3.5" />
+  <link rel="stylesheet" href="./css/timeline.css?v=3.5" />
+  <link rel="stylesheet" href="./css/dark.css?v=3.5" />
 </head>
 <body>
   <!-- 로그인 화면 -->
@@ -343,7 +343,7 @@
       </aside>
     </div>
 
-    <button type="button" id="fabQuickAdd" class="fab" aria-label="빠른 등록">+</button>
+    <button type="button" id="fabQuickAdd" class="fab" aria-label="빠른 등록"><span class="fab-plus" aria-hidden="true">+</span><span id="fabQuickAddLabel" class="fab-label">작업</span></button>
 
     <nav class="mobile-nav">
       <div class="mobile-nav-inner" id="mobileTabs">
@@ -507,7 +507,7 @@
             <input id="rfDueDate" class="input" type="date" />
           </div>
           <div class="field" id="rfAssignWrap">
-            <label for="rfAssignee">담당자 배정 (팀장/관리자)</label>
+            <label for="rfAssignee">담당자 배정 (LEADER/관리자)</label>
             <select id="rfAssignee" class="select"></select>
           </div>
         </div>
@@ -752,6 +752,6 @@
 
   <div id="toastBanner" class="toast-banner" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/app.js?v=3.3"></script>
+  <script type="module" src="./js/app.js?v=3.5"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 // MPMG MUSIC Creative Calendar v3 — js/views-timeline.js
-import { $, state } from './firebase-state.js?v=3.3';
+import { $, state } from './firebase-state.js?v=3.5';
 import {
   buildTimelineColumns,
   canEditCreativeBoard,
@@ -15,18 +15,18 @@ import {
   getWeekDates,
   shiftDateStr,
   showToast,
-} from './utils.js?v=3.3';
-import { saveCreativeTask } from './data-sync.js?v=3.3';
+} from './utils.js?v=3.5';
+import { ensureCreativeTasksCoverDate, saveCreativeTask } from './data-sync.js?v=3.5';
 import {
   getCreativeLeadEmails,
   getEmailByStaffName,
   sendCreativeInAppNotif,
-} from './notifications.js?v=3.3';
+} from './notifications.js?v=3.5';
 import {
   openProjectModal,
   openQuickDayModal,
   openTaskModal,
-} from './modals.js?v=3.3';
+} from './modals.js?v=3.5';
 
 let hoverTimer = 0;
 
@@ -99,13 +99,38 @@ function getProjectDeadlineAndProgress(projId) {
   const pTasks = state.tasks.filter((t) => t.projectId === projId);
   const total = pTasks.length;
   const done = pTasks.filter((t) => t.status === 'done').length;
+  const pct = total > 0 ? Math.round((done / total) * 100) : 0;
   const upcomingDeadlines = pTasks
     .filter((t) => t.status !== 'done' && (t.dueDate || t.isDeadline))
     .map((t) => ({ date: t.dueDate || t.date, text: t.text }))
     .sort((a, b) => String(a.date).localeCompare(String(b.date)));
   const nextDue = upcomingDeadlines[0] || null;
   const dday = nextDue ? getDdayDiff(nextDue.date) : null;
-  return { total, done, nextDue, dday };
+
+  // 프로젝트 대표 진행 단계 산출 (병목 우선: 수정요청 > 컨펌대기 > 발주·납품 > 시안공유 > 작업중 > 기획·서치 > 완료)
+  const openTasks = pTasks.filter((t) => t.status !== 'done');
+  let activeStage = null;
+  let hasBottleneck = false;
+  if (openTasks.length > 0) {
+    const priority = ['revision', 'confirm', 'order', 'shared', 'working', 'plan'];
+    const openStatuses = new Set(openTasks.map((t) => t.status || 'working'));
+    const hitKey = priority.find((k) => openStatuses.has(k)) || 'working';
+    activeStage = getStatusMeta(hitKey);
+    hasBottleneck = hitKey === 'revision' || hitKey === 'confirm' || (dday !== null && dday < 0);
+  } else if (total > 0) {
+    activeStage = getStatusMeta('done');
+  }
+  return { total, done, pct, nextDue, dday, activeStage, hasBottleneck };
+}
+
+function formatNoteChecklistHtml(rawNote) {
+  const lines = String(rawNote || '')
+    .split(/?
+/)
+    .map((l) => l.replace(/^[\s\-•·*]+/, '').trim())
+    .filter(Boolean);
+  if (lines.length === 0) return '';
+  return `<ul class="ct-note-list">${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`;
 }
 
 function renderDetailTaskChipHtml(t, canEdit) {
@@ -232,7 +257,15 @@ export function renderTimelineTab() {
       <button type="button" class="pulse-item ${urgentCnt > 0 ? 'is-danger' : 'is-ok'} ${state.deadlineOnly ? 'is-active' : ''}" data-pulse-cr="deadline">마감 임박(D-3) <span class="pulse-num">${urgentCnt}건</span></button>
       <button type="button" class="pulse-item ${reqCnt > 0 ? 'is-warn' : ''}" data-pulse-cr="requests">요청 대기 <span class="pulse-num">${reqCnt}건</span></button>
     </div>
-    <span class="pulse-tip">${isCompact ? '마우스를 올리면 당일 업무 · 향후 할 일 · 마감일이 표시됩니다 (클릭 시 즉시 수정)' : '셀 클릭 즉시 추가 · 상태 배지 클릭 전환 · 드래그 이동'}</span>
+    <div class="wf-legend" aria-label="진행 상태 색상 안내">
+      <span class="wf-leg-item"><i class="st-plan"></i>기획</span>
+      <span class="wf-leg-item"><i class="st-working"></i>작업</span>
+      <span class="wf-leg-item"><i class="st-shared"></i>시안</span>
+      <span class="wf-leg-item"><i class="st-confirm"></i>컨펌</span>
+      <span class="wf-leg-item"><i class="st-revision"></i>수정</span>
+      <span class="wf-leg-item"><i class="st-order"></i>발주</span>
+      <span class="wf-leg-item"><i class="st-done"></i>완료</span>
+    </div>
   `;
 
   const tasksByKey = new Map();
@@ -335,13 +368,16 @@ export function renderTimelineTab() {
 
       for (const proj of mProjects) {
         const theme = getCategoryTheme(proj.category);
-        const { total, done, dday } = getProjectDeadlineAndProgress(proj.id);
+        const { total, done, pct, dday, activeStage, hasBottleneck } = getProjectDeadlineAndProgress(proj.id);
         let ddayBadge = '';
         if (dday !== null) {
           const urgent = dday <= 2;
           const lbl = dday < 0 ? `D+${Math.abs(dday)}` : dday === 0 ? '오늘마감' : `D-${dday}`;
           ddayBadge = `<span class="ct-proj-dday ${urgent ? 'is-urgent' : ''}">${lbl}</span>`;
         }
+        const stageBadgeHtml = activeStage
+          ? `<span class="ct-proj-stage ${activeStage.cls}">${esc(activeStage.label)}</span>`
+          : '';
 
         const dayTds = cols.map((c) => {
           if (c.type === 'note') {
@@ -399,14 +435,16 @@ export function renderTimelineTab() {
             <td class="ct-col-cat">
               <span class="ct-cat-badge" style="--accent:${theme.accent};--row-bg:${theme.bg};">${esc(proj.category)}</span>
             </td>
-            <td class="ct-col-proj" data-hover-proj="${esc(proj.id)}">
+            <td class="ct-col-proj ${hasBottleneck ? 'has-bottleneck' : ''}" data-hover-proj="${esc(proj.id)}">
               <div class="ct-proj-cell-inner" ${canEdit ? `data-edit-project="${esc(proj.id)}"` : ''}>
                 <span class="ct-proj-title">${esc(proj.title)}</span>
                 <div class="ct-proj-meta-row">
                   <span class="ct-proj-part-tag ${proj.part === 'video' ? 'badge-video' : 'badge-design'}">${proj.part === 'video' ? '영상' : '디자인'}</span>
+                  ${stageBadgeHtml}
                   ${ddayBadge}
                   ${total > 0 ? `<span class="ct-proj-prog">${done}/${total}</span>` : ''}
                 </div>
+                ${total > 0 ? `<div class="ct-proj-prog-track"><div class="ct-proj-prog-fill ${pct === 100 ? 'is-done' : ''}" style="width:${pct}%"></div></div>` : ''}
               </div>
             </td>
             ${dayTds}
@@ -469,8 +507,10 @@ function renderMobileTimeline(displayMembers, projects, tasks, canEdit, today) {
     const curWeekKey = getWeekDates(today)[0];
     const cardsHtml = sortedProjects.map((proj) => {
       const theme = getCategoryTheme(proj.category);
-      const { total, done, dday } = getProjectDeadlineAndProgress(proj.id);
-      const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+      const { total, done, pct, dday, activeStage, hasBottleneck } = getProjectDeadlineAndProgress(proj.id);
+      const mStagePill = activeStage
+        ? `<span class="ct-proj-stage ${activeStage.cls}">${esc(activeStage.label)}</span>`
+        : '';
       const pTasks = tasks
         .filter((t) => t.projectId === proj.id)
         .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
@@ -500,7 +540,7 @@ function renderMobileTimeline(displayMembers, projects, tasks, canEdit, today) {
       };
 
       return `
-        <div class="m-po-card" style="--accent:${theme.accent};--row-bg:${theme.bg};">
+        <div class="m-po-card ${hasBottleneck ? 'has-bottleneck' : ''}" style="--accent:${theme.accent};--row-bg:${theme.bg};">
           <div class="m-po-head">
             <div class="m-po-head-left" ${canEdit ? `data-edit-project="${esc(proj.id)}"` : ''}>
               <div class="m-po-title-line">
@@ -510,6 +550,7 @@ function renderMobileTimeline(displayMembers, projects, tasks, canEdit, today) {
               <div class="m-po-owner-line">
                 <span>${esc(proj.assignee)}</span>
                 <span class="ct-proj-part-tag ${proj.part === 'video' ? 'badge-video' : 'badge-design'}">${proj.part === 'video' ? '영상' : '디자인'}</span>
+                ${mStagePill}
                 ${ddayPill}
                 ${total > 0 ? `<span>완료 ${done}/${total} (${pct}%)</span>` : ''}
               </div>
@@ -531,7 +572,7 @@ function renderMobileTimeline(displayMembers, projects, tasks, canEdit, today) {
               </div>
             ` : ''}
             ${todayOrRecent.length === 0 && upcoming.length === 0 ? '<div style="font-size:11.5px;color:var(--muted);">예정된 미완료 작업이 없습니다.</div>' : ''}
-            ${weekNote ? `<div class="m-po-note">📌 ${esc(weekNote)}</div>` : ''}
+            ${weekNote ? `<div class="m-po-note"><div class="m-po-note-head">📌 제작물 · 주간 비고</div>${formatNoteChecklistHtml(weekNote)}</div>` : ''}
           </div>
         </div>
       `;
@@ -546,22 +587,30 @@ function renderMobileTimeline(displayMembers, projects, tasks, canEdit, today) {
   const dowsKr = ['일', '월', '화', '수', '목', '금', '토'];
 
   const stripHtml = `
-    <div class="m-date-strip">
+    <div class="m-date-strip" id="creativeMobileDateStrip">
       ${weekDates.map((ds) => {
         const d = new Date(`${ds}T00:00:00+09:00`);
         const dow = d.getDay();
-        const cnt = tasks.filter((t) => t.date === ds).length;
+        const dayList = tasks.filter((t) => t.date === ds);
+        const cnt = dayList.length;
+        const hasUrgent = dayList.some((t) => t.status === 'revision' || (t.isDeadline && t.status !== 'done'));
+        const hasConfirm = dayList.some((t) => t.status === 'confirm');
         const cls = [
           ds === selDate ? 'active' : '',
           ds === today ? 'is-today' : '',
           dow === 0 ? 'is-sun' : '',
           dow === 6 ? 'is-sat' : '',
+          cnt === 0 ? 'is-empty' : '',
         ].filter(Boolean).join(' ');
+        const dotCls = hasUrgent ? 'is-danger' : hasConfirm ? 'is-warn' : '';
+        const metaHtml = cnt > 0
+          ? `<span class="m-date-meta">${dotCls ? `<span class="m-date-dot ${dotCls}" aria-hidden="true"></span>` : ''}<span class="m-date-cnt">${cnt}건</span></span>`
+          : '<span class="m-date-meta is-empty" aria-hidden="true"></span>';
         return `
-          <button type="button" class="m-date-btn ${cls}" data-m-select-date="${esc(ds)}">
-            <span>${dowsKr[dow]}</span>
-            <strong>${Number(ds.slice(8, 10))}</strong>
-            <span class="m-date-cnt">${cnt > 0 ? `${cnt}건` : '·'}</span>
+          <button type="button" class="m-date-btn ${cls}" data-m-select-date="${esc(ds)}" aria-label="${Number(ds.slice(8, 10))}일 ${dowsKr[dow]}요일 작업 ${cnt}건">
+            <span class="m-date-dow">${dowsKr[dow]}</span>
+            <span class="m-date-num">${Number(ds.slice(8, 10))}</span>
+            ${metaHtml}
           </button>
         `;
       }).join('')}
@@ -647,6 +696,10 @@ export function hideHoverCard() {
   if (card) card.classList.add('hidden');
 }
 
+function formatHoverOneLine(raw) {
+  return String(raw || '').replace(/\s*\n+\s*/g, ' ').replace(/\s{2,}/g, ' ').trim();
+}
+
 function showCellHoverCard(cellEl, cellKey) {
   const card = $('ctHoverCard');
   if (!card || window.innerWidth <= 960) return;
@@ -679,13 +732,12 @@ function showCellHoverCard(cellEl, cellKey) {
           ${dayTasks.map((t) => {
             const st = getStatusMeta(t.status);
             const cmtCnt = Array.isArray(t.comments) ? t.comments.length : 0;
+            const lineTxt = formatHoverOneLine(t.text);
             return `
               <div class="ct-hc-row">
                 <span class="ct-status-pill ${st.cls}">${esc(st.label)}</span>
-                <div class="ct-hc-row-text">
-                  ${t.isDeadline ? '<strong style="color:var(--danger);">★ </strong>' : ''}${esc(t.text)}
-                  ${cmtCnt > 0 ? `<span class="ct-comment-mini"> 💬${cmtCnt}</span>` : ''}
-                </div>
+                <span class="ct-hc-row-text">${t.isDeadline ? '<strong style="color:var(--danger);">★ </strong>' : ''}${esc(lineTxt)}</span>
+                ${cmtCnt > 0 ? `<span class="ct-comment-mini">💬${cmtCnt}</span>` : ''}
               </div>
             `;
           }).join('')}
@@ -705,7 +757,7 @@ function showCellHoverCard(cellEl, cellKey) {
             return `
               <div class="ct-hc-upcoming-row">
                 <span class="ct-hc-upcoming-date ${t.isDeadline || (dday !== null && dday <= 2) ? 'is-deadline' : ''}">${esc(dLbl)}</span>
-                <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${t.isDeadline ? '★ ' : ''}${esc(t.text)}</span>
+                <span class="ct-hc-upcoming-text">${t.isDeadline ? '★ ' : ''}${esc(formatHoverOneLine(t.text))}</span>
               </div>
             `;
           }).join('')}
@@ -715,13 +767,13 @@ function showCellHoverCard(cellEl, cellKey) {
     : '';
 
   const noteHtml = weekNote
-    ? `<div><div class="ct-hc-sec-title">이번 주 비고</div><div class="ct-hc-note-box">${esc(weekNote)}</div></div>`
+    ? `<div><div class="ct-hc-sec-title">이번 주 비고 · 제작물</div><div class="ct-hc-note-box">${formatNoteChecklistHtml(weekNote)}</div></div>`
     : '';
 
   card.innerHTML = `
     <div class="ct-hc-head">
-      <div>
-        <div class="ct-hc-proj">[${esc(proj.category)}] ${esc(proj.title)}</div>
+      <div class="ct-hc-head-main">
+        <div class="ct-hc-proj">[${esc(proj.category)}] ${esc(formatHoverOneLine(proj.title))}</div>
         <div class="ct-hc-sub">${esc(proj.assignee)} · ${proj.part === 'video' ? '영상' : '디자인'}</div>
       </div>
       <span class="ct-hc-date-pill">${esc(formatShortDate(dateStr))}</span>
@@ -729,7 +781,6 @@ function showCellHoverCard(cellEl, cellKey) {
     ${dayHtml}
     ${upHtml}
     ${noteHtml}
-    <div class="ct-hc-foot">클릭하여 작업 상세 · 수정 · 피드백</div>
   `;
   positionHoverCard(cellEl);
 }
@@ -749,8 +800,8 @@ function showProjectHoverCard(el, projId) {
 
   card.innerHTML = `
     <div class="ct-hc-head">
-      <div>
-        <div class="ct-hc-proj">[${esc(proj.category)}] ${esc(proj.title)}</div>
+      <div class="ct-hc-head-main">
+        <div class="ct-hc-proj">[${esc(proj.category)}] ${esc(formatHoverOneLine(proj.title))}</div>
         <div class="ct-hc-sub">${esc(proj.assignee)} · 총 ${pTasks.length}건 중 ${pTasks.filter((t) => t.status === 'done').length}건 완료</div>
       </div>
       <span class="badge ${proj.part === 'video' ? 'badge-video' : 'badge-design'}">${proj.part === 'video' ? '영상' : '디자인'}</span>
@@ -759,7 +810,7 @@ function showProjectHoverCard(el, projId) {
       <div>
         <div class="ct-hc-sec-title">최근 진행 내역</div>
         <div class="ct-hc-list">
-          ${recentDone.map((t) => `<div class="ct-hc-upcoming-row"><span class="ct-hc-upcoming-date">${esc(formatShortDate(t.date))}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(t.text)}</span></div>`).join('')}
+          ${recentDone.map((t) => `<div class="ct-hc-upcoming-row"><span class="ct-hc-upcoming-date">${esc(formatShortDate(t.date))}</span><span class="ct-hc-upcoming-text">${esc(formatHoverOneLine(t.text))}</span></div>`).join('')}
         </div>
       </div>
     ` : ''}
@@ -767,7 +818,7 @@ function showProjectHoverCard(el, projId) {
       <div>
         <div class="ct-hc-sec-title">앞으로 해야 할 일</div>
         <div class="ct-hc-list">
-          ${upcoming.map((t) => `<div class="ct-hc-upcoming-row"><span class="ct-hc-upcoming-date ${t.isDeadline ? 'is-deadline' : ''}">${esc(formatShortDate(t.dueDate || t.date))}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${t.isDeadline ? '★ ' : ''}${esc(t.text)}</span></div>`).join('')}
+          ${upcoming.map((t) => `<div class="ct-hc-upcoming-row"><span class="ct-hc-upcoming-date ${t.isDeadline ? 'is-deadline' : ''}">${esc(formatShortDate(t.dueDate || t.date))}</span><span class="ct-hc-upcoming-text">${t.isDeadline ? '★ ' : ''}${esc(formatHoverOneLine(t.text))}</span></div>`).join('')}
         </div>
       </div>
     ` : '<div class="ct-hc-sec-title">예정된 미완료 작업이 없습니다.</div>'}
@@ -784,7 +835,7 @@ function showSimpleHoverCard(el, title, badgeText, bodyText, isNote = false) {
       <div class="ct-hc-proj">${esc(title)}</div>
       <span class="ct-hc-date-pill">${esc(badgeText)}</span>
     </div>
-    <div class="${isNote ? 'ct-hc-note-box' : 'ct-hc-row-text'}" style="font-size:12px;">${esc(bodyText)}</div>
+    <div class="${isNote ? 'ct-hc-note-box' : 'ct-hc-simple-body'}">${esc(bodyText)}</div>
   `;
   positionHoverCard(el);
 }
@@ -884,6 +935,8 @@ export function bindTimelineEvents(switchTabFn) {
     const mDateBtn = t.closest('[data-m-select-date]');
     if (mDateBtn) {
       state.mobileSelectedDate = mDateBtn.dataset.mSelectDate;
+      state.anchorDate = mDateBtn.dataset.mSelectDate;
+      ensureCreativeTasksCoverDate(state.mobileSelectedDate);
       renderTimelineTab();
       return;
     }
@@ -983,8 +1036,9 @@ export function bindTimelineEvents(switchTabFn) {
     const compactCell = t.closest('.ct-table.is-compact [data-drop-cell]');
     if (compactCell) {
       const [pid, ds] = compactCell.dataset.dropCell.split('__');
-      const existing = state.tasks.find((x) => x.projectId === pid && x.date === ds);
-      if (existing) openTaskModal(existing.id);
+      const cellList = state.tasks.filter((x) => x.projectId === pid && x.date === ds);
+      const preferred = cellList.find((x) => x.status !== 'done') || cellList[0];
+      if (preferred) openTaskModal(preferred.id);
       else if (canEdit) openTaskModal('', { projectId: pid, date: ds });
       return;
     }

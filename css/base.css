@@ -1727,3 +1727,74 @@ a.app-sw-item:hover {
   background: linear-gradient(90deg, #fee2e2 0%, #fef2f2 100%);
   border-color: rgba(220, 38, 38, 0.48);
 }
+
+/* =========================================================
+   [v3.4] 모바일 고정 알림 배너 제거 · 종 아이콘 펄스 · 반투명 글래스 FAB · 시트 핸들 확장
+   ========================================================= */
+@keyframes notifBellRing {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
+#btnNotifications.has-unread .top-icon-badge {
+  animation: notifBellRing 2.2s ease-in-out infinite;
+}
+
+@media (max-width: 960px) {
+  #inappNotifBanner {
+    display: none !important;
+  }
+
+  .modal .sheet-handle {
+    position: relative;
+    width: 44px;
+    height: 4px;
+    margin: 10px auto 2px;
+  }
+  .modal .sheet-handle::after {
+    content: '';
+    position: absolute;
+    inset: -12px -48px;
+  }
+
+  /* 반투명 글래스 캡슐 FAB (+ 작업 / + 요청) */
+  #appScreen .fab {
+    right: 14px;
+    bottom: calc(68px + env(safe-area-inset-bottom));
+    width: auto;
+    min-width: 78px;
+    height: 40px;
+    padding: 0 14px 0 11px;
+    border-radius: 999px;
+    gap: 5px;
+    background: rgba(41, 41, 140, 0.84);
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    color: #ffffff;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 6px 18px rgba(41, 41, 140, 0.26);
+    opacity: 0.88;
+    transition: opacity 0.2s ease, transform 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+  }
+  #appScreen .fab .fab-plus {
+    font-size: 19px;
+    font-weight: 600;
+    line-height: 1;
+    margin-top: -1px;
+  }
+  #appScreen .fab .fab-label {
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+  #appScreen .fab.is-scrolling {
+    opacity: 0.42;
+    transform: scale(0.95);
+    box-shadow: 0 3px 10px rgba(41, 41, 140, 0.14);
+  }
+  #appScreen .fab:active {
+    opacity: 1;
+    transform: scale(0.96);
+    background: rgba(31, 31, 117, 0.96);
+  }
+}

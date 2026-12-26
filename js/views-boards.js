@@ -1,5 +1,5 @@
 // MPMG MUSIC Creative Calendar v1 — js/views-boards.js
-import { $, ROLE_LABELS, TEAM_META, state } from './firebase-state.js?v=3.3';
+import { $, ROLE_LABELS, TEAM_META, state } from './firebase-state.js?v=3.5';
 import {
   canEditCreativeBoard,
   canManageCreativeTeam,
@@ -12,10 +12,11 @@ import {
   getDdayDiff,
   getEffectiveUser,
   getMemberCreativeFlags,
+  getNextTaskStatus,
   getStatusMeta,
   getTodayKstStr,
   showToast,
-} from './utils.js?v=3.3';
+} from './utils.js?v=3.5';
 import {
   ensureRoadmapYearInitialized,
   saveCreativeConfigPatch,
@@ -28,12 +29,13 @@ import {
   importRealDesignSheetData,
   parseCreativeSheetTsv,
   runLiveCreativeSheetSync,
-} from './data-sync.js?v=3.3';
+} from './data-sync.js?v=3.5';
 import {
   getCreativeBriefingData,
+  getCreativeLeadEmails,
   getEmailByStaffName,
   sendCreativeInAppNotif,
-} from './notifications.js?v=3.3';
+} from './notifications.js?v=3.5';
 import {
   closeModal,
   openModal,
@@ -41,7 +43,7 @@ import {
   openRequestModal,
   openTaskModal,
   showAppConfirm,
-} from './modals.js?v=3.3';
+} from './modals.js?v=3.5';
 
 // =========================================================
 // 탭 2: 내 작업 · 마감 관리
@@ -94,7 +96,9 @@ export function renderMyTasksTab() {
           </div>
         </div>
         <div class="board-item-actions">
-          <span class="ct-status-pill ${st.cls}">${esc(st.label)}</span>
+          ${canEditCreativeBoard(user)
+            ? `<button type="button" class="ct-status-pill ${st.cls}" data-my-cycle-status="${esc(t.id)}" title="클릭하여 상태 전환">${esc(st.label)}</button>`
+            : `<span class="ct-status-pill ${st.cls}">${esc(st.label)}</span>`}
         </div>
       </div>
     `;
@@ -291,7 +295,7 @@ export function renderTeamSettingsTab() {
       const crRoleLabel = isTargetSuperAdmin
         ? '총괄 관리자'
         : flags.isCreativeLead
-          ? '크리에이티브 팀장'
+          ? '크리에이티브 LEADER'
           : (flags.isDesign || flags.isVideo)
             ? '크리에이티브 담당자'
             : '타팀 열람·요청자';
@@ -315,7 +319,7 @@ export function renderTeamSettingsTab() {
               </button>
               ${isSuperAdmin ? `
                 <button type="button" class="toggle-chip is-lead ${flags.isCreativeLead ? 'is-on' : ''}" data-toggle-part="${esc(email)}__isCreativeLead">
-                  <span>크리에이티브 팀장</span><span class="tc-track"></span>
+                  <span>크리에이티브 LEADER</span><span class="tc-track"></span>
                 </button>
               ` : ''}
             `}
@@ -341,8 +345,37 @@ export function renderTeamSettingsTab() {
 }
 
 export function bindBoardsEvents(switchTabFn) {
-  // 내 작업 카드 클릭
-  $('myTasksBody')?.addEventListener('click', (e) => {
+  // 내 작업 카드 클릭 & 상태 배지 원클릭 전환
+  $('myTasksBody')?.addEventListener('click', async (e) => {
+    const cycleBtn = e.target.closest('[data-my-cycle-status]');
+    if (cycleBtn) {
+      e.stopPropagation();
+      const user = getEffectiveUser();
+      if (!canEditCreativeBoard(user)) return;
+      const tid = cycleBtn.dataset.myCycleStatus;
+      const task = state.tasks.find((x) => x.id === tid);
+      if (!task) return;
+      const nextStatus = getNextTaskStatus(task.status);
+      await saveCreativeTask(tid, { status: nextStatus });
+      const stMeta = getStatusMeta(nextStatus);
+      showToast(`상태 변경: ${stMeta.label}`);
+      if (nextStatus === 'confirm' || nextStatus === 'revision') {
+        const actorEmail = user?.email?.toLowerCase() || '';
+        const targets = nextStatus === 'confirm'
+          ? getCreativeLeadEmails(actorEmail)
+          : [getEmailByStaffName(task.assignee, actorEmail)].filter(Boolean);
+        if (targets.length > 0) {
+          sendCreativeInAppNotif({
+            emails: targets,
+            title: nextStatus === 'confirm' ? '컨펌 대기 요청' : '수정 요청',
+            body: `[${task.category || ''}] ${task.text} (${user?.name || ''} 변경)`,
+            tag: `st-${nextStatus}-${task.id}`,
+            taskId: task.id,
+          });
+        }
+      }
+      return;
+    }
     const card = e.target.closest('[data-open-task-card]');
     if (card) openTaskModal(card.dataset.openTaskCard);
   });

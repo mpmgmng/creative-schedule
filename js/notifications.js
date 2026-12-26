@@ -7,7 +7,7 @@ import {
   onSnapshot,
   setDoc,
   state,
-} from './firebase-state.js?v=3.3';
+} from './firebase-state.js?v=3.5';
 import {
   esc,
   formatShortDate,
@@ -22,8 +22,8 @@ import {
   safeDocId,
   shiftDateStr,
   showToast,
-} from './utils.js?v=3.3';
-import { closeModal, openModal, openTaskModal, showAppConfirm } from './modals.js?v=3.3';
+} from './utils.js?v=3.5';
+import { closeModal, openModal, openTaskModal, showAppConfirm } from './modals.js?v=3.5';
 
 const NOTIF_DOCK_COLLAPSED_KEY = 'mpmg_creative_notif_dock_collapsed_v1';
 const DAILY_BRIEFING_KEY_PREFIX = 'mpmg_creative_10am_briefing_v1_';
@@ -36,7 +36,10 @@ let notifBriefingScope = 'today'; // 'today' | 'week'
 let mobileBriefingOpen = false;
 let notifBannerDismissedSig = '';
 let initialSnapshotDone = false;
+let notifServerSynced = false;
+let dailyBriefingFallbackTimer = 0;
 let knownNotifIds = new Set();
+const recentPopupSigMap = new Map();
 let dailyTimerId = 0;
 let resizeTimerId = 0;
 let jumpTabCallback = null;
@@ -128,6 +131,19 @@ export function showRichNotifPopup(opts = {}) {
   const durationMs = Number(opts.durationMs || meta.durationMs) || 5500;
   const title = formatNotifTitle(opts.title || '알림', badge);
   const body = String(opts.body || '');
+  const rawTag = String(opts.tag || '');
+  const isBriefingLike = /^d0-briefing-/i.test(rawTag) || /브리핑/.test(String(opts.title || ''));
+  const dedupSig = isBriefingLike
+    ? `briefing|${getTodayKstStr()}`
+    : `${rawTag || title}|${body}`;
+  const nowMs = Date.now();
+  const prevShownAt = recentPopupSigMap.get(dedupSig) || 0;
+  if (nowMs - prevShownAt < 60 * 1000) return;
+  recentPopupSigMap.set(dedupSig, nowMs);
+  if (recentPopupSigMap.size > 40) {
+    const firstKey = recentPopupSigMap.keys().next().value;
+    if (firstKey !== undefined) recentPopupSigMap.delete(firstKey);
+  }
   const taskId = String(opts.taskId || opts.scheduleId || '');
   const notifId = String(opts.id || '');
   const canMarkRead = Boolean(opts.canMarkRead && notifId && !state.impersonateEmail && state.authUser?.email);
@@ -304,13 +320,57 @@ export function startCreativeNotifListener() {
   state.notifUnsub = onSnapshot(notifDocRef, (snap) => {
     const cutoffMs = Date.now() - 30 * 86400 * 1000;
     const rawItems = snap.exists() && Array.isArray(snap.data()?.items) ? snap.data().items : [];
-    const list = rawItems
+    const sorted = rawItems
       .filter((it) => it && it.id && (!it.createdAtMs || Number(it.createdAtMs) >= cutoffMs))
-      .sort((a, b) => Number(b.createdAtMs || 0) - Number(a.createdAtMs || 0))
-      .slice(0, 30);
+      .sort((a, b) => Number(b.createdAtMs || 0) - Number(a.createdAtMs || 0));
+
+    // 동일 날짜 중복 브리핑 태그(d0-briefing-YYYY-MM-DD) 1건으로 정리
+    const seenBriefingTags = new Set();
+    const list = [];
+    for (const it of sorted) {
+      const tag = String(it.tag || '');
+      if (/^d0-briefing-\d{4}-\d{2}-\d{2}$/.test(tag)) {
+        if (seenBriefingTags.has(tag)) continue;
+        seenBriefingTags.add(tag);
+      }
+      list.push(it);
+      if (list.length >= 30) break;
+    }
+
+    const fromCache = Boolean(snap.metadata?.fromCache);
+    if (!fromCache) {
+      notifServerSynced = true;
+      if (dailyBriefingFallbackTimer) {
+        clearTimeout(dailyBriefingFallbackTimer);
+        dailyBriefingFallbackTimer = 0;
+      }
+    } else if (!notifServerSynced && !dailyBriefingFallbackTimer) {
+      dailyBriefingFallbackTimer = setTimeout(() => {
+        dailyBriefingFallbackTimer = 0;
+        notifServerSynced = true;
+        maybeTrigger10AmCreativeBriefing();
+      }, 2200);
+    }
+
+    const todayYmd = getTodayKstStr();
+    const todayBriefingKey = `${DAILY_BRIEFING_KEY_PREFIX}${docId}_${todayYmd}`;
+
     if (initialSnapshotDone && !state.impersonateEmail) {
       const fresh = list.filter((n) => !n.read && !knownNotifIds.has(n.id));
-      fresh.slice(0, 2).forEach((item) => {
+      const filteredFresh = [];
+      for (const item of fresh) {
+        const isTodayServerBriefing =
+          msToKstYmd(item.createdAtMs) === todayYmd &&
+          (/^d0-briefing-/.test(String(item.tag || '')) || /브리핑/.test(String(item.title || '')));
+        if (isTodayServerBriefing) {
+          let alreadyShown = false;
+          try { alreadyShown = localStorage.getItem(todayBriefingKey) === '1'; } catch (_) {}
+          if (alreadyShown) continue;
+          try { localStorage.setItem(todayBriefingKey, '1'); } catch (_) {}
+        }
+        filteredFresh.push(item);
+      }
+      filteredFresh.slice(0, 2).forEach((item) => {
         showRichNotifPopup({ ...item, canMarkRead: true });
       });
     }
@@ -318,7 +378,9 @@ export function startCreativeNotifListener() {
     initialSnapshotDone = true;
     state.notifications = list;
     updateNotifBadgeUI();
-    maybeTrigger10AmCreativeBriefing();
+    if (notifServerSynced) {
+      maybeTrigger10AmCreativeBriefing();
+    }
   }, () => {});
 }
 
@@ -331,9 +393,15 @@ export function stopCreativeNotifListener() {
     clearInterval(dailyTimerId);
     dailyTimerId = 0;
   }
+  if (dailyBriefingFallbackTimer) {
+    clearTimeout(dailyBriefingFallbackTimer);
+    dailyBriefingFallbackTimer = 0;
+  }
   activeNotifEmail = '';
   initialSnapshotDone = false;
+  notifServerSynced = false;
   knownNotifIds = new Set();
+  recentPopupSigMap.clear();
   state.notifications = [];
   syncNotifDockLayout({ render: false });
 }
@@ -377,12 +445,22 @@ export function getCreativeBriefingData(user) {
 
 export function maybeTrigger10AmCreativeBriefing() {
   const user = getEffectiveUser();
-  if (!user || state.impersonateEmail || !state.staffLoaded) return;
+  if (!user || state.impersonateEmail || !state.staffLoaded || !state.tasksLoaded) return;
+  if (!initialSnapshotDone || !notifServerSynced) return;
   const kst = new Date(Date.now() + 9 * 60 * 60 * 1000);
   if (kst.getUTCHours() < 10) return;
   const ymd = kst.toISOString().slice(0, 10);
   const key = `${DAILY_BRIEFING_KEY_PREFIX}${safeDocId(user.email)}_${ymd}`;
   try { if (localStorage.getItem(key) === '1') return; } catch (_) {}
+
+  const hasServerBriefing = (state.notifications || []).some((n) => {
+    const nYmd = msToKstYmd(n.createdAtMs);
+    return nYmd === ymd && (/^d0-briefing-/.test(String(n.tag || '')) || /브리핑/.test(String(n.title || '')));
+  });
+  if (hasServerBriefing) {
+    try { localStorage.setItem(key, '1'); } catch (_) {}
+    return;
+  }
 
   const { todayTasks, weekDeadlines, overdueCount } = getCreativeBriefingData(user);
   if (todayTasks.length === 0 && weekDeadlines.length === 0) return;
@@ -433,7 +511,7 @@ function renderInappNotifBanner() {
   const textEl = $('inappNotifBannerText');
   if (!banner || !textEl) return;
   const user = getEffectiveUser();
-  if (!user || isDesktopDockActive()) {
+  if (!user || window.innerWidth <= 960 || isDesktopDockActive()) {
     banner.classList.add('hidden');
     return;
   }
@@ -469,6 +547,7 @@ export function updateNotifBadgeUI() {
     badge.textContent = unread > 9 ? '9+' : String(unread);
     badge.classList.toggle('hidden', unread === 0);
   }
+  $('btnNotifications')?.classList.toggle('has-unread', unread > 0);
   if (dockBadge) {
     dockBadge.textContent = unread > 99 ? '99+' : String(unread);
     dockBadge.classList.toggle('hidden', unread === 0);

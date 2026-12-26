@@ -15,15 +15,15 @@ import {
   updateDoc,
   where,
   writeBatch,
-} from './firebase-state.js?v=3.3';
+} from './firebase-state.js?v=3.5';
 import {
   getCreativeMembers,
   getEffectiveUser,
   getTodayKstStr,
   shiftDateStr,
   showToast,
-} from './utils.js?v=3.3';
-import { startCreativeNotifListener, stopCreativeNotifListener } from './notifications.js?v=3.3';
+} from './utils.js?v=3.5';
+import { maybeTrigger10AmCreativeBriefing, startCreativeNotifListener, stopCreativeNotifListener } from './notifications.js?v=3.5';
 
 let renderCallback = null;
 let renderFrame = 0;
@@ -101,6 +101,8 @@ export function subscribeCreativeTasksWindow(centerDate) {
   );
   state.taskUnsub = onSnapshot(qTasks, (snap) => {
     state.tasks = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    state.tasksLoaded = true;
+    maybeTrigger10AmCreativeBriefing();
     scheduleRender();
   }, (err) => {
     console.warn('creative_tasks 구독 오류:', err?.message);
@@ -198,6 +200,51 @@ export function stopRealtimeListeners() {
   }
   state.subscribedRange = { start: '', end: '' };
   state.staffLoaded = false;
+  state.tasksLoaded = false;
+
+  // [v3.4] 로그아웃→재로그인 시 새로고침과 100% 동일한 초기 상태 보장 (매니지먼트 v68 통일)
+  const todayStr = getTodayKstStr();
+  state.staffList = [];
+  state.creativeConfig = {
+    members: {},
+    notice: '*공지사항* 업무 셀 클릭으로 즉시 추가 · 상태 배지 클릭으로 원클릭 전환',
+    sheetSyncUrl: '',
+    lastSyncedAtMs: 0,
+  };
+  state.projects = [];
+  state.tasks = [];
+  state.teamEvents = {};
+  state.leaves = {};
+  state.requests = [];
+  state.roadmapByYear = {};
+  state.notifications = [];
+
+  state.activeTab = 'timeline';
+  state.rangeMode = '2w';
+  state.viewDensity = 'compact';
+  state.mobileViewMode = 'project';
+  state.anchorDate = todayStr;
+  state.mobileSelectedDate = todayStr;
+  state.roadmapYear = Number(todayStr.slice(0, 4)) + (todayStr.slice(5, 7) === '12' ? 1 : 0);
+  state.partFilter = 'all';
+  state.myOnly = false;
+  state.confirmOnly = false;
+  state.deadlineOnly = false;
+  state.searchQuery = '';
+  state.reqFilter = 'open';
+  state.staffTeamFilter = 'all';
+  state.staffSearch = '';
+  state.inlineCellKey = '';
+  state.inlineTaskId = '';
+  state.dragTaskId = '';
+
+  const tlSearch = document.getElementById('timelineSearch');
+  if (tlSearch) tlSearch.value = '';
+  const stfSearch = document.getElementById('teamStaffSearch');
+  if (stfSearch) stfSearch.value = '';
+  const impSearch = document.getElementById('impModalSearch');
+  if (impSearch) impSearch.value = '';
+
   stopCreativeNotifListener();
 }
 
@@ -1045,9 +1092,31 @@ export async function runLiveCreativeSheetSync(webAppUrl) {
     const { id, ...rest } = p;
     ops.push({ col: 'creative_projects', id, data: { ...rest, createdAtMs: now, updatedAtMs: now } });
   }
+  const existingTaskById = new Map((state.tasks || []).map((x) => [x.id, x]));
+  const statusRank = { plan: 0, working: 1, shared: 2, confirm: 3, revision: 4, order: 5, done: 6 };
   for (const t of tasksOut) {
     const { id, ...rest } = t;
-    ops.push({ col: 'creative_tasks', id, data: { ...rest, comments: [], createdAtMs: now, updatedAtMs: now } });
+    const prev = existingTaskById.get(id);
+    const preservedComments = Array.isArray(prev?.comments) ? prev.comments : [];
+    const preservedTags = Array.isArray(prev?.tags) && prev.tags.length > 0 ? prev.tags : (rest.tags || []);
+    const prevStatus = prev?.status || '';
+    const nextStatus =
+      prevStatus && (statusRank[prevStatus] ?? 0) > (statusRank[rest.status] ?? 0)
+        ? prevStatus
+        : rest.status;
+    ops.push({
+      col: 'creative_tasks',
+      id,
+      data: {
+        ...rest,
+        status: nextStatus,
+        tags: preservedTags,
+        comments: preservedComments,
+        dueDate: prev?.dueDate || rest.dueDate || '',
+        createdAtMs: prev?.createdAtMs || now,
+        updatedAtMs: now,
+      },
+    });
   }
   for (const rq of requestsOut) {
     const { id, ...rest } = rq;
