@@ -15,7 +15,7 @@ import {
   signOut,
   state,
   updatePassword,
-} from './firebase-state.js?v=3.5';
+} from './firebase-state.js?v=3.6';
 import {
   applyThemeMode,
   canEditCreativeBoard,
@@ -33,29 +33,29 @@ import {
   scrollMainToTop,
   shiftDateStr,
   showToast,
-} from './utils.js?v=3.5';
+} from './utils.js?v=3.6';
 import {
   checkForAppUpdate,
   ensureCreativeTasksCoverDate,
   setRenderCallback,
   startRealtimeListeners,
   stopRealtimeListeners,
-} from './data-sync.js?v=3.5';
+} from './data-sync.js?v=3.6';
 import {
   initNotifications,
   renderNotifSurfaces,
   setNotifJumpTabCallback,
   startCreativeNotifListener,
   updateNotifBadgeUI,
-} from './notifications.js?v=3.5';
-import { bindTimelineEvents, hideHoverCard, renderTimelineTab } from './views-timeline.js?v=3.5';
+} from './notifications.js?v=3.6';
+import { bindTimelineEvents, hideHoverCard, renderTimelineTab } from './views-timeline.js?v=3.6';
 import {
   bindBoardsEvents,
   renderMyTasksTab,
   renderRequestsTab,
   renderRoadmapTab,
   renderTeamSettingsTab,
-} from './views-boards.js?v=3.5';
+} from './views-boards.js?v=3.6';
 import {
   bindModalEvents,
   closeModal,
@@ -65,7 +65,7 @@ import {
   openRequestModal,
   openTaskModal,
   showAppConfirm,
-} from './modals.js?v=3.5';
+} from './modals.js?v=3.6';
 
 // =========================================================
 // 앱 셸 & 탭 렌더링
@@ -335,19 +335,35 @@ $('btnClearLoginPassword')?.addEventListener('click', () => {
 });
 syncLoginInputsUI();
 
+let isLoggingInNow = false;
+
 $('loginForm')?.addEventListener('submit', async (e) => {
   e.preventDefault();
-  $('authError').textContent = '';
+  if (isLoggingInNow) return;
+  const errEl = $('authError');
+  const submitBtn = e.currentTarget?.querySelector('button[type="submit"]');
+  if (errEl) {
+    errEl.style.color = '';
+    errEl.textContent = '';
+  }
   const email = normalizeLoginEmail($('loginEmail').value);
   if (!email) {
-    $('authError').textContent = '회사 아이디를 입력해 주세요.';
+    if (errEl) errEl.textContent = '회사 아이디를 입력해 주세요.';
     return;
   }
+  isLoggingInNow = true;
+  if (submitBtn) submitBtn.disabled = true;
   try {
     await setPersistence(auth, browserLocalPersistence);
     await signInWithEmailAndPassword(auth, email, $('loginPassword').value);
   } catch (err) {
-    $('authError').textContent = `로그인 실패: 아이디 또는 비밀번호를 확인해 주세요. (${err?.code || '오류'})`;
+    if (errEl) {
+      errEl.style.color = 'var(--danger)';
+      errEl.textContent = `로그인 실패: 아이디 또는 비밀번호를 확인해 주세요. (${err?.code || '오류'})`;
+    }
+  } finally {
+    isLoggingInNow = false;
+    if (submitBtn) submitBtn.disabled = false;
   }
 });
 

@@ -1,5 +1,5 @@
 // MPMG MUSIC Creative Calendar v3 — js/views-timeline.js
-import { $, state } from './firebase-state.js?v=3.5';
+import { $, state } from './firebase-state.js?v=3.6';
 import {
   buildTimelineColumns,
   canEditCreativeBoard,
@@ -15,18 +15,18 @@ import {
   getWeekDates,
   shiftDateStr,
   showToast,
-} from './utils.js?v=3.5';
-import { ensureCreativeTasksCoverDate, saveCreativeTask } from './data-sync.js?v=3.5';
+} from './utils.js?v=3.6';
+import { ensureCreativeTasksCoverDate, saveCreativeTask } from './data-sync.js?v=3.6';
 import {
   getCreativeLeadEmails,
   getEmailByStaffName,
   sendCreativeInAppNotif,
-} from './notifications.js?v=3.5';
+} from './notifications.js?v=3.6';
 import {
   openProjectModal,
   openQuickDayModal,
   openTaskModal,
-} from './modals.js?v=3.5';
+} from './modals.js?v=3.6';
 
 let hoverTimer = 0;
 
@@ -125,8 +125,7 @@ function getProjectDeadlineAndProgress(projId) {
 
 function formatNoteChecklistHtml(rawNote) {
   const lines = String(rawNote || '')
-    .split(/?
-/)
+    .split(/\r?\n/)
     .map((l) => l.replace(/^[\s\-•·*]+/, '').trim())
     .filter(Boolean);
   if (lines.length === 0) return '';
