@@ -1,5 +1,5 @@
 // MPMG MUSIC Creative Calendar v1 — js/views-boards.js
-import { $, ROLE_LABELS, TEAM_META, state } from './firebase-state.js?v=3.6';
+import { $, ROLE_LABELS, TEAM_META, state } from './firebase-state.js?v=3.7';
 import {
   canEditCreativeBoard,
   canManageCreativeTeam,
@@ -11,12 +11,13 @@ import {
   getCreativeMembers,
   getDdayDiff,
   getEffectiveUser,
+  getMainScrollEl,
   getMemberCreativeFlags,
   getNextTaskStatus,
   getStatusMeta,
   getTodayKstStr,
   showToast,
-} from './utils.js?v=3.6';
+} from './utils.js?v=3.7';
 import {
   ensureRoadmapYearInitialized,
   saveCreativeConfigPatch,
@@ -29,13 +30,13 @@ import {
   importRealDesignSheetData,
   parseCreativeSheetTsv,
   runLiveCreativeSheetSync,
-} from './data-sync.js?v=3.6';
+} from './data-sync.js?v=3.7';
 import {
   getCreativeBriefingData,
   getCreativeLeadEmails,
   getEmailByStaffName,
   sendCreativeInAppNotif,
-} from './notifications.js?v=3.6';
+} from './notifications.js?v=3.7';
 import {
   closeModal,
   openModal,
@@ -43,11 +44,48 @@ import {
   openRequestModal,
   openTaskModal,
   showAppConfirm,
-} from './modals.js?v=3.6';
+} from './modals.js?v=3.7';
 
 // =========================================================
 // 탭 2: 내 작업 · 마감 관리
 // =========================================================
+function scrollMyTasksToToday({ behavior = 'smooth', highlight = true, notifyEmpty = true } = {}) {
+  const mainEl = getMainScrollEl();
+  const bodyEl = $('myTasksBody');
+  if (!mainEl || !bodyEl) return false;
+
+  const todayBlock = bodyEl.querySelector('.my-task-group-block[data-my-group="today"]');
+  const urgentBlock = bodyEl.querySelector('.my-task-group-block[data-my-group="urgent"]');
+  const targetBlock = todayBlock || urgentBlock || bodyEl.querySelector('.my-task-group-block');
+
+  if (targetBlock) {
+    const stickyHead = document.querySelector('#tab-mytasks .tab-sticky-head');
+    const stickyH = stickyHead ? Math.round(stickyHead.getBoundingClientRect().height) : 0;
+    const mainTop = mainEl.getBoundingClientRect().top;
+    const targetTop = targetBlock.getBoundingClientRect().top;
+    const nextScroll = Math.max(0, mainEl.scrollTop + (targetTop - mainTop) - stickyH - 8);
+    try {
+      mainEl.scrollTo({ top: nextScroll, behavior });
+    } catch (_) {
+      mainEl.scrollTop = nextScroll;
+    }
+    if (highlight) {
+      targetBlock.classList.remove('is-jump-flash');
+      void targetBlock.offsetWidth;
+      targetBlock.classList.add('is-jump-flash');
+      setTimeout(() => targetBlock.classList.remove('is-jump-flash'), 1200);
+    }
+    if (notifyEmpty && !todayBlock) {
+      showToast('오늘 배정된 작업이 없어 가장 가까운 마감 목록으로 이동했습니다.');
+    }
+    return Boolean(todayBlock);
+  }
+
+  try { mainEl.scrollTo({ top: 0, behavior }); } catch (_) { mainEl.scrollTop = 0; }
+  if (notifyEmpty) showToast('오늘 배정된 작업이 없습니다.');
+  return false;
+}
+
 export function renderMyTasksTab() {
   const user = getEffectiveUser();
   if (!user) return;
@@ -56,27 +94,31 @@ export function renderMyTasksTab() {
     .filter((t) => t.assignee === user.name && t.status !== 'done')
     .sort((a, b) => String(a.dueDate || a.date).localeCompare(String(b.dueDate || b.date)));
 
-  $('myTasksTitle').textContent = `${user.name} 님 작업 · 마감`;
+  const teamInfo = TEAM_META[user.team || 'none'] || null;
+  const teamBadgeHtml = teamInfo
+    ? `<span class="uc-team ${teamInfo.cls}">${esc(teamInfo.label)}</span>`
+    : '';
+  $('myTasksTitle').innerHTML = `${teamBadgeHtml}<span>${esc(user.name)} 님 작업 · 마감</span>`;
   $('myTasksCountBadge').textContent = `진행 ${myOpen.length}건`;
 
+  const statDetail = data.overdueCount > 0
+    ? `지연 ${data.overdueCount} · 컨펌 ${data.confirmCount}`
+    : `컨펌 ${data.confirmCount} · 요청 ${data.openReqCount}`;
+
   $('myTasksSummaryStrip').innerHTML = `
-    <div class="my-summary-card is-highlight">
-      <span class="my-sum-label">오늘 할 일</span>
-      <span class="my-sum-value">${data.todayTasks.length}건</span>
-      <span class="my-sum-sub">${formatShortDate(data.today)}</span>
-    </div>
-    <div class="my-summary-card ${data.overdueCount > 0 ? 'is-danger' : 'is-warn'}">
-      <span class="my-sum-label">이번주 마감</span>
-      <span class="my-sum-value">${data.weekDeadlines.length}건</span>
-      <span class="my-sum-sub">${data.overdueCount > 0 ? `지연 ${data.overdueCount}건 포함` : '마감 일정 정상'}</span>
-    </div>
-    <div class="my-summary-card">
-      <span class="my-sum-label">팀 컨펌 대기</span>
-      <span class="my-sum-value">${data.confirmCount}건</span>
-      <span class="my-sum-sub">요청 대기 ${data.openReqCount}건</span>
+    <button type="button" class="my-today-action-btn ${data.todayTasks.length > 0 ? 'has-items' : ''}" data-my-jump-today="1" title="오늘 할 일 위치로 바로 이동">
+      <span class="my-today-btn-label">오늘 할 일</span>
+      <span class="my-today-btn-count">${data.todayTasks.length}건</span>
+      <span class="my-today-btn-arrow" aria-hidden="true">↓</span>
+    </button>
+    <div class="my-month-stat-bar" aria-label="이번주 마감 및 현황 요약">
+      <span class="my-month-stat-total">이번주 마감 <strong>${data.weekDeadlines.length}건</strong></span>
+      <span class="my-month-stat-sep" aria-hidden="true"></span>
+      <span class="my-month-stat-detail">${esc(statDetail)}</span>
     </div>
   `;
 
+  const canEdit = canEditCreativeBoard(user);
   const renderRow = (t) => {
     const theme = getCategoryTheme(t.category);
     const st = getStatusMeta(t.status);
@@ -86,9 +128,9 @@ export function renderMyTasksTab() {
       ? `<span class="badge ${dday <= 0 ? 'badge-danger' : dday <= 3 ? 'badge-warn' : 'badge-info'}">${dday < 0 ? `D+${Math.abs(dday)}` : dday === 0 ? '오늘 마감' : `D-${dday}`}</span>`
       : '';
     return `
-      <div class="board-item-card" style="--accent:${theme.accent};--row-bg:${theme.bg};" data-open-task-card="${esc(t.id)}">
+      <div class="my-task-row" style="--accent:${theme.accent};--row-bg:${theme.bg};" data-open-task-card="${esc(t.id)}">
         <div class="board-item-main">
-          <div class="board-item-title">${esc(t.category ? `[${t.category}] ` : '')}${esc(t.text)}</div>
+          <div class="board-item-title">${t.isDeadline ? '<span class="my-task-star">★</span>' : ''}${esc(t.category ? `[${t.category}] ` : '')}${esc(t.text)}</div>
           <div class="board-item-sub">
             <span>작업일 ${esc(formatShortDate(t.date))}</span>
             ${t.dueDate ? `<span>· 마감 ${esc(formatShortDate(t.dueDate))}</span>` : ''}
@@ -96,7 +138,7 @@ export function renderMyTasksTab() {
           </div>
         </div>
         <div class="board-item-actions">
-          ${canEditCreativeBoard(user)
+          ${canEdit
             ? `<button type="button" class="ct-status-pill ${st.cls}" data-my-cycle-status="${esc(t.id)}" title="클릭하여 상태 전환">${esc(st.label)}</button>`
             : `<span class="ct-status-pill ${st.cls}">${esc(st.label)}</span>`}
         </div>
@@ -104,18 +146,38 @@ export function renderMyTasksTab() {
     `;
   };
 
+  const todayIdSet = new Set(data.todayTasks.map((t) => t.id));
+  const todayList = myOpen.filter((t) => todayIdSet.has(t.id));
   const urgentList = myOpen.filter((t) => {
+    if (todayIdSet.has(t.id)) return false;
     const ref = t.dueDate || (t.isDeadline ? t.date : '');
     const d = getDdayDiff(ref);
     return d !== null && d <= 3;
   });
-  const restList = myOpen.filter((t) => !urgentList.includes(t));
+  const urgentIdSet = new Set(urgentList.map((t) => t.id));
+  const restList = myOpen.filter((t) => !todayIdSet.has(t.id) && !urgentIdSet.has(t.id));
+
+  const renderGroupBlock = (groupKey, title, items, extraCls = '') => {
+    if (items.length === 0) return '';
+    return `
+      <div class="my-task-group-block ${extraCls}" data-my-group="${groupKey}">
+        <div class="my-task-group-head">
+          <span class="my-task-group-title">${esc(title)}</span>
+          <span class="my-task-group-cnt">${items.length}건</span>
+        </div>
+        <div class="my-task-group-items">${items.map(renderRow).join('')}</div>
+      </div>
+    `;
+  };
 
   $('myTasksBody').innerHTML = myOpen.length === 0
     ? '<div class="grouped-empty-state">진행 중인 배정 작업이 없습니다.</div>'
     : `
-      ${urgentList.length > 0 ? `<div class="board-section-title">마감 임박 · 지연 (${urgentList.length})</div><div class="board-card-list">${urgentList.map(renderRow).join('')}</div>` : ''}
-      ${restList.length > 0 ? `<div class="board-section-title">진행 중 작업 (${restList.length})</div><div class="board-card-list">${restList.map(renderRow).join('')}</div>` : ''}
+      <div class="my-task-groups">
+        ${renderGroupBlock('today', `오늘 할 일 · ${formatShortDate(data.today)}`, todayList, 'is-today-block')}
+        ${renderGroupBlock('urgent', '마감 임박 · 지연', urgentList, 'is-urgent-block')}
+        ${renderGroupBlock('rest', '진행 중 작업', restList)}
+      </div>
     `;
 }
 
@@ -345,6 +407,13 @@ export function renderTeamSettingsTab() {
 }
 
 export function bindBoardsEvents(switchTabFn) {
+  // 내 작업 상단 '오늘 할 일' 점프 버튼
+  $('myTasksSummaryStrip')?.addEventListener('click', (e) => {
+    if (e.target.closest('[data-my-jump-today]')) {
+      scrollMyTasksToToday({ behavior: 'smooth', highlight: true, notifyEmpty: true });
+    }
+  });
+
   // 내 작업 카드 클릭 & 상태 배지 원클릭 전환
   $('myTasksBody')?.addEventListener('click', async (e) => {
     const cycleBtn = e.target.closest('[data-my-cycle-status]');

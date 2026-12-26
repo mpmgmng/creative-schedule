@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko" data-app-version="3.6">
+<html lang="ko" data-app-version="3.7">
 <head>
   <meta charset="UTF-8" />
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
@@ -31,9 +31,9 @@
   <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <title>MPMG MUSIC 크리에이티브 캘린더</title>
-  <link rel="stylesheet" href="./css/base.css?v=3.6" />
-  <link rel="stylesheet" href="./css/timeline.css?v=3.6" />
-  <link rel="stylesheet" href="./css/dark.css?v=3.6" />
+  <link rel="stylesheet" href="./css/base.css?v=3.7" />
+  <link rel="stylesheet" href="./css/timeline.css?v=3.7" />
+  <link rel="stylesheet" href="./css/dark.css?v=3.7" />
 </head>
 <body>
   <!-- 로그인 화면 -->
@@ -228,17 +228,17 @@
         <section id="tab-mytasks" class="hidden">
           <div class="panel">
             <div class="tab-sticky-head">
-              <div class="panel-head-inline">
+              <div class="panel-head-inline is-compact-row">
                 <div class="head-title-group">
-                  <strong id="myTasksTitle">내 작업 · 마감 관리</strong>
+                  <div id="myTasksTitle" class="my-tasks-title-wrap">내 작업 · 마감</div>
                   <span id="myTasksCountBadge" class="badge badge-artist">0건</span>
                 </div>
                 <div class="panel-head-actions">
-                  <button type="button" id="btnCopyMyCreativeBriefing" class="btn btn-sm">오늘 업무 복사</button>
+                  <button type="button" id="btnCopyMyCreativeBriefing" class="btn-briefing-copy is-header-icon" title="오늘 내 업무 브리핑 복사" aria-label="오늘 내 업무 브리핑 복사"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
                 </div>
               </div>
+              <div id="myTasksSummaryStrip" class="my-summary-grid is-two-col"></div>
             </div>
-            <div id="myTasksSummaryStrip" class="my-summary-grid"></div>
             <div id="myTasksBody"></div>
           </div>
         </section>
@@ -752,6 +752,6 @@
 
   <div id="toastBanner" class="toast-banner" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/app.js?v=3.6"></script>
+  <script type="module" src="./js/app.js?v=3.7"></script>
 </body>
 </html>

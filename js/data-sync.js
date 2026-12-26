@@ -15,15 +15,15 @@ import {
   updateDoc,
   where,
   writeBatch,
-} from './firebase-state.js?v=3.6';
+} from './firebase-state.js?v=3.7';
 import {
   getCreativeMembers,
   getEffectiveUser,
   getTodayKstStr,
   shiftDateStr,
   showToast,
-} from './utils.js?v=3.6';
-import { maybeTrigger10AmCreativeBriefing, startCreativeNotifListener, stopCreativeNotifListener } from './notifications.js?v=3.6';
+} from './utils.js?v=3.7';
+import { maybeTrigger10AmCreativeBriefing, startCreativeNotifListener, stopCreativeNotifListener } from './notifications.js?v=3.7';
 
 let renderCallback = null;
 let renderFrame = 0;

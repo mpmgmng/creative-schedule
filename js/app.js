@@ -15,7 +15,7 @@ import {
   signOut,
   state,
   updatePassword,
-} from './firebase-state.js?v=3.6';
+} from './firebase-state.js?v=3.7';
 import {
   applyThemeMode,
   canEditCreativeBoard,
@@ -33,29 +33,29 @@ import {
   scrollMainToTop,
   shiftDateStr,
   showToast,
-} from './utils.js?v=3.6';
+} from './utils.js?v=3.7';
 import {
   checkForAppUpdate,
   ensureCreativeTasksCoverDate,
   setRenderCallback,
   startRealtimeListeners,
   stopRealtimeListeners,
-} from './data-sync.js?v=3.6';
+} from './data-sync.js?v=3.7';
 import {
   initNotifications,
   renderNotifSurfaces,
   setNotifJumpTabCallback,
   startCreativeNotifListener,
   updateNotifBadgeUI,
-} from './notifications.js?v=3.6';
-import { bindTimelineEvents, hideHoverCard, renderTimelineTab } from './views-timeline.js?v=3.6';
+} from './notifications.js?v=3.7';
+import { bindTimelineEvents, hideHoverCard, renderTimelineTab } from './views-timeline.js?v=3.7';
 import {
   bindBoardsEvents,
   renderMyTasksTab,
   renderRequestsTab,
   renderRoadmapTab,
   renderTeamSettingsTab,
-} from './views-boards.js?v=3.6';
+} from './views-boards.js?v=3.7';
 import {
   bindModalEvents,
   closeModal,
@@ -65,7 +65,7 @@ import {
   openRequestModal,
   openTaskModal,
   showAppConfirm,
-} from './modals.js?v=3.6';
+} from './modals.js?v=3.7';
 
 // =========================================================
 // 앱 셸 & 탭 렌더링
@@ -215,14 +215,20 @@ function renderAppShell() {
   const user = getEffectiveUser();
   if (!user) return;
   const crRole = getUserCreativeRole(user);
-  const tm = TEAM_META[user.team || 'none'] || TEAM_META.none;
-  const roleTag = crRole === 'admin'
+  const tm = TEAM_META[user.team || 'none'] || null;
+  const teamHtml = tm ? `<span class="uc-team ${tm.cls}">${esc(tm.label)}</span>` : '';
+  const roleTag = isAdminRole(user.role)
     ? '<span class="uc-role-badge role-admin">ADMIN</span>'
-    : crRole === 'creative_lead'
-      ? '<span class="uc-role-badge role-leader">CREATIVE LEAD</span>'
+    : (user.role === 'lead' || user.role === 'manager' || crRole === 'creative_lead')
+      ? '<span class="uc-role-badge role-leader">LEADER</span>'
       : '';
 
-  $('currentUserChip').innerHTML = `<span class="uc-team ${tm.cls}">${esc(tm.label)}</span><span>${esc(user.name)}</span>${roleTag}`;
+  const chipEl = $('currentUserChip');
+  if (chipEl) {
+    chipEl.classList.toggle('has-team', Boolean(tm));
+    chipEl.classList.toggle('has-role', Boolean(roleTag));
+    chipEl.innerHTML = `${teamHtml}<span class="uc-name">${esc(user.name)}</span>${roleTag}`;
+  }
   renderImpersonateBar();
 
   const canTeam = canManageCreativeTeam(user);

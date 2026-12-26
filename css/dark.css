@@ -228,3 +228,93 @@
   [data-theme="dark"] .m-date-btn.active .m-date-dow,
   [data-theme="dark"] .m-date-btn.active .m-date-cnt { color: #c7d2fe; }
 }
+
+/* [v3.7] 다크모드 상단바 개인정보 칩 · 내 작업 1행 요약 바 · 그룹 블록 통일 */
+[data-theme="dark"] .user-chip {
+  background: var(--surface-2);
+  border-color: var(--border);
+  color: var(--text);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+[data-theme="dark"] .user-chip:hover {
+  background: var(--surface-3);
+  border-color: #3b4b68;
+}
+[data-theme="dark"] .uc-name {
+  color: var(--text);
+}
+[data-theme="dark"] .uc-role-badge.role-admin {
+  background: linear-gradient(135deg, #334155 0%, #475569 100%);
+  color: #f8fafc;
+}
+[data-theme="dark"] .btn-briefing-copy.is-header-icon {
+  background: var(--surface-2);
+  border-color: var(--border);
+  color: #cbd5e1;
+}
+[data-theme="dark"] .btn-briefing-copy:hover {
+  background: rgba(59, 130, 246, 0.2);
+  border-color: rgba(96, 165, 250, 0.45);
+  color: #93c5fd;
+}
+[data-theme="dark"] .my-today-action-btn {
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.22) 0%, rgba(30, 41, 59, 0.92) 100%);
+  border-color: rgba(96, 165, 250, 0.42);
+  color: #bfdbfe;
+}
+[data-theme="dark"] .my-today-action-btn.has-items {
+  border-color: rgba(96, 165, 250, 0.62);
+}
+[data-theme="dark"] .my-today-btn-count {
+  background: #3b82f6;
+  color: #ffffff;
+}
+[data-theme="dark"] .my-today-action-btn:not(.has-items) .my-today-btn-count {
+  background: var(--surface-3);
+  color: #94a3b8;
+}
+[data-theme="dark"] .my-month-stat-bar {
+  background: var(--surface-2);
+  border-color: var(--border);
+  color: #94a3b8;
+}
+[data-theme="dark"] .my-month-stat-total {
+  color: var(--text);
+}
+[data-theme="dark"] .my-month-stat-total strong {
+  color: #93c5fd;
+}
+[data-theme="dark"] .my-month-stat-sep {
+  background: #334155;
+}
+[data-theme="dark"] .my-task-group-block {
+  background: var(--surface);
+  border-color: var(--border);
+}
+[data-theme="dark"] .my-task-group-block.is-today-block {
+  border-color: rgba(96, 165, 250, 0.5);
+}
+[data-theme="dark"] .my-task-group-block.is-urgent-block {
+  border-color: rgba(251, 191, 36, 0.42);
+}
+[data-theme="dark"] .my-task-group-head {
+  background: var(--surface-2);
+  border-bottom-color: var(--border);
+}
+[data-theme="dark"] .my-task-group-block.is-today-block .my-task-group-head {
+  background: linear-gradient(90deg, rgba(37, 99, 235, 0.2) 0%, rgba(17, 24, 39, 0.92) 100%);
+  border-bottom-color: rgba(96, 165, 250, 0.3);
+}
+[data-theme="dark"] .my-task-group-block.is-today-block .my-task-group-title {
+  color: #93c5fd;
+}
+[data-theme="dark"] .my-task-group-block.is-urgent-block .my-task-group-head {
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.16) 0%, rgba(17, 24, 39, 0.92) 100%);
+  border-bottom-color: rgba(251, 191, 36, 0.28);
+}
+[data-theme="dark"] .my-task-group-block.is-urgent-block .my-task-group-title {
+  color: #fcd34d;
+}
+[data-theme="dark"] .my-task-row {
+  border-bottom-color: var(--border-subtle);
+}

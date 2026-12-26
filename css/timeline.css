@@ -1222,3 +1222,92 @@
   .m-date-cnt { font-size: 9.5px; font-weight: 800; color: var(--muted); opacity: 1; line-height: 1; }
   .m-date-btn.active .m-date-cnt { color: var(--brand-mpmg); }
 }
+
+/* =========================================================
+   [v3.7] 내 작업 탭 그룹 블록 디자인 (매니지먼트 grouped-date-block 통일)
+   ========================================================= */
+.my-task-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.my-task-group-block {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.my-task-group-block.is-today-block {
+  border-color: #93c5fd;
+}
+.my-task-group-block.is-urgent-block {
+  border-color: #fde68a;
+}
+.my-task-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #f8fafc;
+  border-bottom: 1px solid #f1f5f9;
+}
+.my-task-group-block.is-today-block .my-task-group-head {
+  background: linear-gradient(90deg, #eff6ff 0%, #f8fbff 100%);
+  border-bottom-color: #dbeafe;
+}
+.my-task-group-block.is-urgent-block .my-task-group-head {
+  background: linear-gradient(90deg, #fffbeb 0%, #fffdf5 100%);
+  border-bottom-color: #fef3c7;
+}
+.my-task-group-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--text);
+}
+.my-task-group-block.is-today-block .my-task-group-title {
+  color: var(--brand-mpmg);
+}
+.my-task-group-block.is-urgent-block .my-task-group-title {
+  color: #b45309;
+}
+.my-task-group-cnt {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.my-task-group-items {
+  display: flex;
+  flex-direction: column;
+}
+.my-task-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-left: 4px solid var(--accent, var(--brand-mpmg));
+  border-bottom: 1px solid #f1f5f9;
+  background: var(--row-bg, var(--surface));
+  cursor: pointer;
+  transition: filter 0.12s, background-color 0.12s;
+}
+.my-task-row:last-child {
+  border-bottom: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .my-task-row:hover { filter: brightness(0.98); }
+}
+.my-task-star {
+  color: var(--danger);
+  margin-right: 3px;
+}
+@keyframes myTaskJumpFlash {
+  0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.38); }
+  45% { box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.28); }
+  100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); }
+}
+.my-task-group-block.is-jump-flash {
+  animation: myTaskJumpFlash 1.15s ease-out;
+}
