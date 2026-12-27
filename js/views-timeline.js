@@ -1,12 +1,11 @@
 // MPMG MUSIC Creative Calendar v3 — js/views-timeline.js
-import { $, state } from './firebase-state.js?v=6';
+import { $, state } from './firebase-state.js?v=7';
 import {
   buildTimelineColumns,
   canAccessCreativeWorkTabs,
   canConfirmCreativeTask,
   canEditCreativeBoard,
   esc,
-  formatDateRangeDot,
   formatShortDate,
   getCategoryTheme,
   getCreativeMembers,
@@ -19,18 +18,18 @@ import {
   getWeekDates,
   shiftDateStr,
   showToast,
-} from './utils.js?v=6';
-import { ensureCreativeTasksCoverDate, saveCreativeTask } from './data-sync.js?v=6';
+} from './utils.js?v=7';
+import { ensureCreativeTasksCoverDate, importRealDesignSheetData, saveCreativeTask } from './data-sync.js?v=7';
 import {
   getCreativeLeadEmails,
   getEmailByStaffName,
   sendCreativeInAppNotif,
-} from './notifications.js?v=6';
+} from './notifications.js?v=7';
 import {
   openProjectModal,
   openQuickDayModal,
   openTaskModal,
-} from './modals.js?v=6';
+} from './modals.js?v=7';
 
 let hoverTimer = 0;
 
@@ -231,8 +230,8 @@ export function renderTimelineTab() {
   const { displayMembers, projects, tasks, canEdit, today } = getFilteredProjectsAndTasks(user);
 
   $('periodLabel').textContent = state.rangeMode === '1m'
-    ? `${state.anchorDate.slice(0, 4)}.${state.anchorDate.slice(5, 7)}`
-    : formatDateRangeDot(startDate, endDate);
+    ? `${state.anchorDate.slice(0, 4)}년 ${Number(state.anchorDate.slice(5, 7))}월`
+    : `${formatShortDate(startDate)} ~ ${formatShortDate(endDate)}`;
 
   document.querySelectorAll('[data-range]').forEach((b) => b.classList.toggle('active', b.dataset.range === state.rangeMode));
   document.querySelectorAll('[data-density]').forEach((b) => b.classList.toggle('active', b.dataset.density === state.viewDensity));
@@ -323,7 +322,8 @@ export function renderTimelineTab() {
         <td colspan="${cols.length + 2}">
           <div class="grouped-empty-state">
             표시할 크리에이티브 프로젝트가 없습니다.<br />
-            우측 상단 <strong>+ 프로젝트</strong> 버튼으로 추가하거나, <strong>팀 · 파트 설정</strong>에서 시트 데이터를 연동해 주세요.
+            우측 상단 <strong>+ 프로젝트</strong> 버튼으로 추가하거나, 아래 버튼으로 <strong>주간캘린더_2612</strong> 시트 데이터를 바로 불러와 검토할 수 있습니다.
+            ${canEdit ? '<div style="margin-top:12px;"><button type="button" class="btn btn-primary btn-sm" data-quick-import-2612="1">주간캘린더_2612 시트 데이터 불러오기</button></div>' : ''}
           </div>
         </td>
       </tr>
@@ -1012,6 +1012,25 @@ export function bindTimelineEvents(switchTabFn) {
     const t = e.target;
     const user = getEffectiveUser();
     const canEdit = canEditCreativeBoard(user);
+
+    const qImpBtn = t.closest('[data-quick-import-2612]');
+    if (qImpBtn && canEdit) {
+      qImpBtn.disabled = true;
+      try {
+        showToast('주간캘린더_2612 시트 데이터를 불러오는 중...');
+        const res = await importRealDesignSheetData();
+        state.anchorDate = '2026-12-21';
+        state.mobileSelectedDate = '2026-12-22';
+        state.rangeMode = '1m';
+        ensureCreativeTasksCoverDate('2026-12-21');
+        showToast(`주간캘린더_2612 데이터 불러오기 완료! (프로젝트 ${res.projects} · 작업 ${res.tasks} · 요청 ${res.requests})`);
+      } catch (err) {
+        showToast(`불러오기 실패: ${err?.message || '권한 또는 네트워크 오류'}`, 'danger', 4200);
+      } finally {
+        qImpBtn.disabled = false;
+      }
+      return;
+    }
 
     const pBtn = t.closest('[data-pulse-cr]');
     if (pBtn) {

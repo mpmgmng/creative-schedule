@@ -1367,3 +1367,66 @@
   background: var(--danger-bg);
   color: var(--danger);
 }
+
+/* =========================================================
+   [v73 / v7] 종 아이콘 숫자 배지 위치 & 업무 브리핑 날짜 볼드·높이 100% 통일
+   ========================================================= */
+#appScreen > .topbar .top-icon-badge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--danger);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  text-align: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 2px #ffffff;
+  box-sizing: border-box;
+}
+#appScreen > .topbar .top-icon-badge.is-brand {
+  background: var(--brand-mpmg);
+}
+[data-theme="dark"] #appScreen > .topbar .top-icon-badge {
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+/* 업무 브리핑 헤더 행 높이 & 날짜 볼드 100% 통일 (아래 버튼 수직 위치 고정) */
+.notif-summary-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 22px;
+  font-size: 12px;
+  line-height: 1.2;
+}
+.notif-summary-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  line-height: 1.2;
+}
+.notif-summary-title {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--brand-mpmg);
+  line-height: 1.2;
+}
+.notif-summary-date {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  line-height: 1.2;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}

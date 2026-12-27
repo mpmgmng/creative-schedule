@@ -1,5 +1,5 @@
 // MPMG MUSIC Creative Calendar v1 — js/views-boards.js
-import { $, ROLE_LABELS, TEAM_META, state } from './firebase-state.js?v=6';
+import { $, ROLE_LABELS, TEAM_META, state } from './firebase-state.js?v=7';
 import {
   canConfirmCreativeTask,
   canEditCreativeBoard,
@@ -21,7 +21,7 @@ import {
   getWeekDates,
   isAdminRole,
   showToast,
-} from './utils.js?v=6';
+} from './utils.js?v=7';
 import {
   ensureRoadmapYearInitialized,
   saveCreativeConfigPatch,
@@ -34,13 +34,13 @@ import {
   importRealDesignSheetData,
   parseCreativeSheetTsv,
   runLiveCreativeSheetSync,
-} from './data-sync.js?v=6';
+} from './data-sync.js?v=7';
 import {
   getCreativeBriefingData,
   getCreativeLeadEmails,
   getEmailByStaffName,
   sendCreativeInAppNotif,
-} from './notifications.js?v=6';
+} from './notifications.js?v=7';
 import {
   closeModal,
   openModal,
@@ -48,7 +48,7 @@ import {
   openRequestModal,
   openTaskModal,
   showAppConfirm,
-} from './modals.js?v=6';
+} from './modals.js?v=7';
 
 // =========================================================
 // 탭 2: 내 작업 · 마감 관리
@@ -770,22 +770,22 @@ export function bindBoardsEvents(switchTabFn) {
   // 실제 구글 시트(2026.12~2027) 전체 데이터 1클릭 이식
   $('btnImportRealSheet')?.addEventListener('click', async () => {
     const ok = await showAppConfirm(
-      '[MPMGMUSIC] 2027 Project Plan - Design 시트의 실제 데이터를 일괄 이식할까요?\n\n• 윤주·정근·선호 실제 프로젝트 26건 및 2026.12 업무 54건\n• 주간 비고 · 팀일정 · 연차/대체휴무 · 피드백 댓글\n• 요청업무 5건 및 2027 연간 로드맵',
-      { okText: '실제 데이터 이식' }
+      '[MPMGMUSIC] 2027 Project Plan - Design 시트의 주간캘린더_2612 데이터를 가져올까요?\n\n• 윤주·정근·선호 프로젝트 26건 및 2026.12 전체 업무 73건 (12.24 최신 반영)\n• 주간 비고(12.07~12.21주) · 팀일정 · 연차/반차/대체휴무 · 최신 피드백 댓글\n• 요청업무 5건 및 2027 연간 로드맵',
+      { okText: '시트 데이터 가져오기' }
     );
     if (!ok) return;
     const btn = $('btnImportRealSheet');
     if (btn) btn.disabled = true;
     try {
       const res = await importRealDesignSheetData();
-      state.anchorDate = '2026-12-14';
+      state.anchorDate = '2026-12-21';
       state.mobileSelectedDate = '2026-12-22';
       state.rangeMode = '1m';
-      ensureCreativeTasksCoverDate('2026-12-14');
-      showToast(`시트 데이터 이식 완료! (프로젝트 ${res.projects} · 작업 ${res.tasks} · 요청 ${res.requests})`);
+      ensureCreativeTasksCoverDate('2026-12-21');
+      showToast(`주간캘린더_2612 가져오기 완료! (프로젝트 ${res.projects} · 작업 ${res.tasks} · 요청 ${res.requests})`);
       if (switchTabFn) switchTabFn('timeline');
     } catch (err) {
-      showToast(`이식 실패: ${err?.message || 'Firestore 규칙을 확인해 주세요.'}`, 'danger', 4500);
+      showToast(`가져오기 실패: ${err?.message || 'Firestore 규칙을 확인해 주세요.'}`, 'danger', 4500);
     } finally {
       if (btn) btn.disabled = false;
     }
