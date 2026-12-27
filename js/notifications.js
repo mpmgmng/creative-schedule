@@ -9,7 +9,7 @@ import {
   onSnapshot,
   setDoc,
   state,
-} from './firebase-state.js?v=5';
+} from './firebase-state.js?v=6';
 import {
   canAccessCreativeWorkTabs,
   canConfirmCreativeTask,
@@ -28,8 +28,8 @@ import {
   safeDocId,
   shiftDateStr,
   showToast,
-} from './utils.js?v=5';
-import { closeModal, openModal, openTaskModal, showAppConfirm } from './modals.js?v=5';
+} from './utils.js?v=6';
+import { closeModal, openModal, openTaskModal, showAppConfirm } from './modals.js?v=6';
 
 const NOTIF_DOCK_COLLAPSED_KEY = 'mpmg_creative_notif_dock_collapsed_v1';
 const DAILY_BRIEFING_KEY_PREFIX = 'mpmg_creative_10am_briefing_v1_';
@@ -86,12 +86,35 @@ function getNotifMeta(n) {
   const title = String(n?.title || '');
   const body = String(n?.body || '');
   const tag = String(n?.tag || '');
-  const txt = `${title} ${body} ${tag}`;
-  if (/마감|초과|지연/.test(txt)) return { badge: '마감', tone: 'danger', durationMs: 8000 };
-  if (/수정\s*요청|컨펌/.test(txt)) return { badge: '컨펌', tone: 'warn', durationMs: 7500 };
-  if (/요청|배정/.test(txt)) return { badge: '요청', tone: 'brand', durationMs: 6500 };
-  if (/댓글|피드백/.test(txt)) return { badge: '피드백', tone: 'info', durationMs: 5500 };
-  return { badge: '알림', tone: 'info', durationMs: 5000 };
+  const combined = `${title} ${body} ${tag}`;
+  if (/충돌|중복/.test(combined)) {
+    return { badge: '충돌', tone: 'danger', durationMs: 8500, urgent: true };
+  }
+  if (/취소|삭제/.test(combined)) {
+    return { badge: '취소', tone: 'danger', durationMs: 8500, urgent: true };
+  }
+  if (/마감|초과|지연/.test(combined)) {
+    return { badge: '마감', tone: 'danger', durationMs: 8000, urgent: true };
+  }
+  if (/긴급/.test(title) || tag.startsWith('lead-d2-')) {
+    return { badge: '긴급', tone: 'warn', durationMs: 8000, urgent: true };
+  }
+  if (/수정\s*요청|컨펌/.test(combined) || tag.startsWith('st-confirm-') || tag.startsWith('st-revision-')) {
+    return { badge: '컨펌', tone: 'warn', durationMs: 7500, urgent: true };
+  }
+  if (/브리핑|미배정/.test(title) || tag.startsWith('briefing-') || tag.startsWith('d0-briefing-') || tag.startsWith('unassigned-')) {
+    return { badge: '브리핑', tone: 'brand', durationMs: 7000, urgent: false };
+  }
+  if (/요청/.test(title) || tag.startsWith('req-')) {
+    return { badge: '요청', tone: 'brand', durationMs: 6500, urgent: false };
+  }
+  if (/배정/.test(title) || tag.startsWith('assign-')) {
+    return { badge: '배정', tone: 'info', durationMs: 5000, urgent: false };
+  }
+  if (/댓글|피드백/.test(combined) || tag.startsWith('cmt-')) {
+    return { badge: '피드백', tone: 'info', durationMs: 5500, urgent: false };
+  }
+  return { badge: '변경', tone: 'info', durationMs: 5000, urgent: false };
 }
 
 function formatNotifTitle(rawTitle, badge) {

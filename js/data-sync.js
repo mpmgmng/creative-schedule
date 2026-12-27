@@ -15,7 +15,7 @@ import {
   updateDoc,
   where,
   writeBatch,
-} from './firebase-state.js?v=5';
+} from './firebase-state.js?v=6';
 import {
   getCreativeMembers,
   canAccessCreativeWorkTabs,
@@ -25,8 +25,8 @@ import {
   getTodayKstStr,
   shiftDateStr,
   showToast,
-} from './utils.js?v=5';
-import { maybeTrigger10AmCreativeBriefing, startCreativeNotifListener, stopCreativeNotifListener } from './notifications.js?v=5';
+} from './utils.js?v=6';
+import { maybeTrigger10AmCreativeBriefing, startCreativeNotifListener, stopCreativeNotifListener } from './notifications.js?v=6';
 
 let renderCallback = null;
 let renderFrame = 0;

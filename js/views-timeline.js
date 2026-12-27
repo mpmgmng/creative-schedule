@@ -1,11 +1,12 @@
 // MPMG MUSIC Creative Calendar v3 — js/views-timeline.js
-import { $, state } from './firebase-state.js?v=5';
+import { $, state } from './firebase-state.js?v=6';
 import {
   buildTimelineColumns,
   canAccessCreativeWorkTabs,
   canConfirmCreativeTask,
   canEditCreativeBoard,
   esc,
+  formatDateRangeDot,
   formatShortDate,
   getCategoryTheme,
   getCreativeMembers,
@@ -18,18 +19,18 @@ import {
   getWeekDates,
   shiftDateStr,
   showToast,
-} from './utils.js?v=5';
-import { ensureCreativeTasksCoverDate, saveCreativeTask } from './data-sync.js?v=5';
+} from './utils.js?v=6';
+import { ensureCreativeTasksCoverDate, saveCreativeTask } from './data-sync.js?v=6';
 import {
   getCreativeLeadEmails,
   getEmailByStaffName,
   sendCreativeInAppNotif,
-} from './notifications.js?v=5';
+} from './notifications.js?v=6';
 import {
   openProjectModal,
   openQuickDayModal,
   openTaskModal,
-} from './modals.js?v=5';
+} from './modals.js?v=6';
 
 let hoverTimer = 0;
 
@@ -231,7 +232,7 @@ export function renderTimelineTab() {
 
   $('periodLabel').textContent = state.rangeMode === '1m'
     ? `${state.anchorDate.slice(0, 4)}.${state.anchorDate.slice(5, 7)}`
-    : `${formatShortDate(startDate)} ~ ${formatShortDate(endDate)}`;
+    : formatDateRangeDot(startDate, endDate);
 
   document.querySelectorAll('[data-range]').forEach((b) => b.classList.toggle('active', b.dataset.range === state.rangeMode));
   document.querySelectorAll('[data-density]').forEach((b) => b.classList.toggle('active', b.dataset.density === state.viewDensity));
@@ -311,7 +312,7 @@ export function renderTimelineTab() {
       c.isSun ? 'is-sun' : '',
       c.date === today ? 'is-today' : '',
     ].filter(Boolean).join(' ');
-    const domStr = c.dayNum === 1 ? `${c.monthNum}/1` : String(c.dayNum);
+    const domStr = c.dayNum === 1 ? `${c.monthNum}.01` : String(c.dayNum);
     return `<th class="${cls}"><span class="ct-dow">${c.dowLabel}</span><span class="ct-dom">${domStr}</span></th>`;
   }).join('');
 

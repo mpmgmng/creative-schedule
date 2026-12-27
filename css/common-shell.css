@@ -1169,3 +1169,201 @@
     box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42);
   }
 }
+
+/* =========================================================
+   [v72 / v6] 시점 전환 팀 도트 · 알림 배지 · 브리핑 헤더 · 시점 팝업 100% 통일
+   ========================================================= */
+/* 1. 시점 전환 칩 & 모바일 시점 팝업 좌측 원형 팀 도트 (라이트/다크, 활성/비활성 동일) */
+.chip-team-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-right: 0;
+  flex-shrink: 0;
+}
+.chip-team-dot.team-management { background: var(--team-management-accent); }
+.chip-team-dot.team-creative { background: var(--team-creative-accent); }
+.chip-team-dot.team-marketing { background: var(--team-marketing-accent); }
+.chip-team-dot.team-anr { background: var(--team-anr-accent); }
+.chip-team-dot.team-mpmgmusic { background: var(--team-mpmgmusic-accent); }
+.chip-team-dot.team-mintpaper { background: var(--team-mintpaper-accent, #0d9488); }
+.chip-team-dot.team-thevault { background: var(--team-thevault-accent, #3f3f46); }
+#appScreen > .impersonate-bar .imp-chip .chip-team-dot.team-mpmgmusic {
+  background: #818cf8;
+}
+#appScreen > .impersonate-bar .imp-chip.active .chip-team-dot,
+.imp-modal-item.active .chip-team-dot,
+.chip.active .chip-team-dot {
+  background: #ffffff !important;
+}
+
+/* 모바일 시점 전환 팝업 검색창 규격 통일 */
+.imp-modal-tools .input {
+  flex: 1 1 auto;
+  min-height: 36px;
+  height: 36px;
+  padding: 6px 10px;
+  font-size: 14px;
+}
+@media (max-width: 960px) {
+  .imp-modal-tools .input {
+    font-size: 16px;
+  }
+  .imp-modal-tools .input::placeholder {
+    font-size: 14px;
+  }
+}
+
+/* 2. 알림함 배지 · 날짜 구분선 · 브리핑 상태 링크 · 날짜 태그 픽셀 & 다크모드 통일 */
+.notif-type-badge {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 19px;
+  padding: 0 6px;
+  border-radius: 5px;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+.notif-type-badge.is-danger { background: var(--danger-bg); color: var(--danger); }
+.notif-type-badge.is-warn { background: var(--warn-bg); color: var(--warn); }
+.notif-type-badge.is-brand { background: var(--brand-mpmg-soft); color: var(--brand-mpmg); }
+.notif-type-badge.is-info { background: #eff6ff; color: #1d4ed8; }
+
+.notif-date-group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 2px 3px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--muted);
+}
+.notif-date-group-head::after {
+  content: '';
+  flex: 1 1 auto;
+  height: 1px;
+  background: var(--border);
+}
+
+.briefing-admin-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.briefing-admin-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s, color 0.14s, border-color 0.14s;
+}
+.briefing-admin-link .briefing-admin-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #94a3b8;
+  flex-shrink: 0;
+}
+.briefing-admin-link.is-warn {
+  color: #b45309;
+  background: rgba(245, 158, 11, 0.1);
+  border-color: rgba(217, 119, 6, 0.22);
+}
+.briefing-admin-link.is-warn .briefing-admin-dot { background: var(--warn); }
+.briefing-admin-link.is-danger {
+  color: var(--danger);
+  background: var(--danger-bg);
+  border-color: rgba(220, 38, 38, 0.25);
+}
+.briefing-admin-link.is-danger .briefing-admin-dot { background: var(--danger); }
+
+.briefing-inline-day {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 58px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.briefing-inline-day.is-today {
+  background: var(--brand-mpmg-soft);
+  color: var(--brand-mpmg);
+  font-weight: 800;
+}
+.briefing-inline-day.is-overdue {
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-weight: 800;
+}
+
+/* 다크모드 알림 배지 · 브리핑 링크 · 날짜 태그 100% 통일 */
+[data-theme="dark"] .notif-type-badge.is-info {
+  background: rgba(59, 130, 246, 0.22);
+  color: #93c5fd;
+}
+[data-theme="dark"] .notif-type-badge.is-danger {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+[data-theme="dark"] .notif-type-badge.is-warn {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+[data-theme="dark"] .notif-type-badge.is-brand {
+  background: var(--brand-mpmg-soft);
+  color: var(--brand-mpmg);
+}
+[data-theme="dark"] .briefing-admin-link {
+  color: var(--muted);
+}
+[data-theme="dark"] .briefing-admin-link:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text);
+}
+[data-theme="dark"] .briefing-admin-link.is-warn {
+  color: var(--warn);
+  background: var(--warn-bg);
+  border-color: rgba(251, 191, 36, 0.3);
+}
+[data-theme="dark"] .briefing-admin-link.is-danger {
+  color: var(--danger);
+  background: var(--danger-bg);
+  border-color: rgba(248, 113, 113, 0.32);
+}
+[data-theme="dark"] .briefing-inline-day {
+  background: var(--surface-3);
+  color: #cbd5e1;
+}
+[data-theme="dark"] .briefing-inline-day.is-today {
+  background: var(--brand-mpmg-soft);
+  color: var(--brand-mpmg);
+}
+[data-theme="dark"] .briefing-inline-day.is-overdue {
+  background: var(--danger-bg);
+  color: var(--danger);
+}

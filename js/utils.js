@@ -9,7 +9,7 @@ import {
   THEME_MOON_SVG,
   THEME_SUN_SVG,
   state,
-} from './firebase-state.js?v=5';
+} from './firebase-state.js?v=6';
 
 export function esc(str) {
   return String(str ?? '')
@@ -57,14 +57,18 @@ export function formatShortDate(dateStr) {
   if (!dateStr) return '';
   const d = new Date(`${dateStr}T00:00:00+09:00`);
   const dows = ['일', '월', '화', '수', '목', '금', '토'];
-  return `${Number(dateStr.slice(5, 7))}/${Number(dateStr.slice(8, 10))}(${dows[d.getDay()]})`;
+  return `${Number(dateStr.slice(5, 7))}.${pad2(Number(dateStr.slice(8, 10)))} (${dows[d.getDay()]})`;
 }
 
 export function formatShortDateDot(dateStr) {
-  if (!dateStr) return '';
-  const d = new Date(`${dateStr}T00:00:00+09:00`);
-  const dows = ['일', '월', '화', '수', '목', '금', '토'];
-  return `${Number(dateStr.slice(5, 7))}.${pad2(Number(dateStr.slice(8, 10)))} (${dows[d.getDay()]})`;
+  return formatShortDate(dateStr);
+}
+
+export function formatDateRangeDot(startStr, endStr) {
+  if (!startStr || !endStr) return '';
+  const [, sm, sd] = startStr.split('-');
+  const [, em, ed] = endStr.split('-');
+  return `${Number(sm)}.${pad2(Number(sd))} ~ ${Number(em)}.${pad2(Number(ed))}`;
 }
 
 export function formatShortTimestamp(ms) {

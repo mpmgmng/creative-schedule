@@ -1466,8 +1466,8 @@ a.app-sw-item:hover {
 }
 .imp-modal-tools .input {
   flex: 1 1 auto;
-  min-height: 38px;
-  height: 38px;
+  min-height: 36px;
+  height: 36px;
   padding: 6px 10px;
   font-size: 14px;
 }
@@ -1685,7 +1685,9 @@ a.app-sw-item:hover {
   /* iOS Safari 입력창 자동 확대(Auto-Zoom) 방지 */
   .timeline-search-input,
   .staff-search-input,
-  .imp-modal-tools .input,
+  .imp-modal-tools .input {
+    font-size: 16px;
+  }
   #taskForm .input,
   #taskForm .select,
   #taskForm .textarea,
