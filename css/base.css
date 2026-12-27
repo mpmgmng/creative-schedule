@@ -2563,3 +2563,526 @@ a.app-sw-item:hover {
     height: 15px;
   }
 }
+
+/* =========================================================
+   [v4] 매니지먼트 v70 기준 전 공통 컴포넌트 100% 디자인 시스템 통일 (PC · 모바일)
+   ========================================================= */
+/* 1. 누락된 부서 컬러 토큰 통일 */
+:root {
+  --team-mpmgmusic-accent: #29298c;
+  --team-mpmgmusic-border: #c5c5eb;
+  --team-management-accent: #0284c7;
+  --team-management-border: #bae6fd;
+  --team-creative-accent: #db2777;
+  --team-creative-border: #fbcfe8;
+  --team-marketing-accent: #059669;
+  --team-marketing-border: #a7f3d0;
+  --team-anr-accent: #d97706;
+  --team-anr-border: #fde68a;
+}
+
+/* 2. 로그인 화면 헤더 브랜드 행 정렬 */
+.auth-brand-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 3. 상단바 블러 · 테두리 (매니지먼트 v70 동일) */
+#appScreen > .topbar {
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+/* 4. 데스크톱 상단 탭 바 & 활성 밑줄 (매니지먼트 v70 동일) */
+.desktop-tabs-bar {
+  background: rgba(244, 246, 249, 0.94);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border);
+}
+.desktop-tabs-bar.is-stuck {
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.05);
+}
+.desktop-tabs {
+  max-width: 1400px;
+  padding: 4px 16px 0;
+  gap: 6px;
+}
+.desktop-tabs-bar.has-notif-dock .desktop-tabs {
+  max-width: 1680px;
+}
+.tab-btn {
+  min-width: 128px;
+  padding: 10px 18px;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--muted);
+  transition: color 0.15s;
+}
+.tab-btn:hover {
+  color: var(--text);
+}
+.tab-btn.active {
+  color: var(--text);
+  font-weight: 800;
+}
+.tab-btn.active::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: -1px;
+  height: 2.5px;
+  border-radius: 2px 2px 0 0;
+  background: var(--primary);
+}
+
+/* 5. 패널 & 상단 고정 헤더 여백 (매니지먼트 v70 동일) */
+.panel {
+  padding: 16px;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  margin-bottom: 16px;
+}
+#appScreen .main > section > .panel:last-child {
+  margin-bottom: 0;
+}
+.sched-sticky-bar,
+.tab-sticky-head {
+  margin: -16px -16px 14px;
+  padding: 12px 16px 10px;
+  border-radius: 11px 11px 0 0;
+  background: rgba(255, 255, 255, 0.97);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.sched-sticky-bar.is-stuck,
+.tab-sticky-head.is-stuck {
+  border-radius: 0;
+  box-shadow: 0 -1px 0 #ffffff, 0 4px 14px rgba(15, 23, 42, 0.06);
+}
+
+/* 6. 공통 버튼 · 입력창 · 기간 이동 바 · 세그먼트 · 필터 칩 · 펄스 바 (매니지먼트 v70 동일) */
+.btn {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 9px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.btn-sm {
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.btn-danger:hover {
+  background: #b91c1c;
+  border-color: #b91c1c;
+}
+.input,
+.select,
+.textarea {
+  min-height: 42px;
+  padding: 8px 12px;
+  border-radius: 9px;
+}
+
+.month-nav {
+  padding: 3px;
+  border-radius: 10px;
+  background: #f1f5f9;
+}
+.month-nav .nav-arrow {
+  width: 30px;
+  min-height: 30px;
+  height: 30px;
+  font-size: 18px;
+  font-weight: 500;
+  color: #334155;
+  border-radius: 7px;
+}
+.month-nav .nav-arrow:hover {
+  background: #ffffff;
+  color: var(--text);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+.month-nav .month-label {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text);
+}
+.month-nav .nav-today {
+  min-height: 30px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 7px;
+  background: #ffffff;
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.15;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+.month-nav .nav-today:hover {
+  background: #eff6ff;
+}
+
+.seg-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: #f1f5f9;
+}
+.seg-btn {
+  min-height: 28px;
+  height: 28px;
+  padding: 0 11px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.14s, color 0.14s, box-shadow 0.14s;
+}
+.seg-btn.active {
+  background: #ffffff;
+  color: var(--brand-mpmg);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  color: #334155;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.14s, border-color 0.14s, color 0.14s;
+}
+.chip:hover {
+  border-color: #94a3b8;
+  color: var(--text);
+}
+.chip.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+  font-weight: 700;
+}
+.chip.warn.active {
+  background: #d97706;
+  border-color: #d97706;
+  color: #ffffff;
+}
+.chip.danger.active {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+}
+
+.admin-pulse-bar {
+  padding: 7px 10px;
+  margin-bottom: 10px;
+  border-radius: 11px;
+  gap: 6px;
+}
+.pulse-item {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  gap: 5px;
+}
+
+/* 7. 공통 모달 · 다이얼로그 · 알림 사이드바 · 바텀시트 애니메이션 (매니지먼트 v70 동일) */
+@keyframes sheetSlideUp {
+  from { transform: translateY(28px); opacity: 0.75; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes tabFadeIn {
+  from { opacity: 0; transform: scale(0.97); }
+  to { opacity: 1; transform: scale(1); }
+}
+.modal {
+  max-width: 540px;
+  max-height: 90vh;
+  max-height: 90dvh;
+  border-radius: 16px;
+  padding: 22px;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.modal-close-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: #f8fafc;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.14s, color 0.14s;
+}
+.modal-close-icon:hover {
+  background: #f1f5f9;
+  color: var(--text);
+}
+.dialog-brand-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 900;
+  color: var(--brand-mpmg);
+}
+.modal.modal-app-dialog {
+  max-width: 380px;
+  border-radius: 18px;
+  padding: 20px 20px 18px;
+  animation: tabFadeIn 0.16s ease-out;
+}
+.theme-seg-box {
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+.theme-seg-group {
+  background: #e2e8f0;
+  border-radius: 9px;
+  padding: 3px;
+}
+.theme-seg-btn {
+  min-height: 28px;
+  height: 28px;
+  padding: 0 11px;
+  color: #475569;
+}
+.theme-seg-btn.active {
+  background: #ffffff;
+  color: var(--brand-mpmg);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+}
+
+.notif-dock-head {
+  padding: 12px 14px 10px;
+}
+.notif-summary-card {
+  margin: 10px 12px 0;
+  padding: 10px 11px;
+  background: #f8fafc;
+}
+.notif-dock .notif-filter-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  padding: 8px 12px 4px;
+}
+.notif-dock .notif-filter-btn {
+  min-height: 28px;
+  border-radius: 8px;
+  font-size: 11px;
+}
+.notif-mobile-dock .notif-filter-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  padding: 0;
+  margin: 0;
+}
+.notif-mobile-dock .notif-filter-btn {
+  min-height: 32px;
+  padding: 0 4px;
+  border-radius: 8px;
+  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.notif-item-head {
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--text);
+}
+.notif-item-body {
+  font-size: 12.5px;
+  color: #334155;
+  line-height: 1.45;
+}
+.notif-read-check:hover {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+.toast-banner {
+  bottom: 28px;
+}
+
+/* 8. 모바일 하단 네비게이션 · 바텀시트 · 글래스 블루 FAB · 폴드 커버 화면(<=430px/<=360px) 대응 */
+@media (max-width: 960px) {
+  .panel {
+    padding: 14px 12px;
+  }
+  .sched-sticky-bar,
+  .tab-sticky-head {
+    margin: -14px -12px 10px;
+    padding: 10px 12px 8px;
+  }
+  .quick-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+  .quick-chips::-webkit-scrollbar {
+    display: none;
+  }
+  .quick-chips .chip,
+  .quick-chips .seg-group {
+    flex-shrink: 0;
+  }
+  .quick-chips .timeline-search-input {
+    min-width: 140px;
+    flex: 1 0 140px;
+  }
+
+  /* 모바일 하단 네비게이션: 매니지먼트 v70 픽셀 동일 */
+  #appScreen > .mobile-nav {
+    display: block;
+    position: static;
+    width: 100%;
+    background: #ffffff;
+    border-top: 1px solid var(--border);
+    padding: 6px max(8px, env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-right));
+    touch-action: manipulation;
+  }
+  .mobile-nav-inner {
+    display: flex;
+    justify-content: space-around;
+    gap: 4px;
+  }
+  .m-tab {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 4px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.15;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  .m-tab.active {
+    color: var(--primary);
+    background: #eff6ff;
+  }
+
+  /* 모바일 바텀시트 라운드 · 슬라이드 애니메이션 */
+  .modal,
+  .modal.modal-wide {
+    max-width: 100%;
+    max-height: 90dvh;
+    border-radius: 22px 22px 0 0;
+    padding: 0 16px calc(16px + env(safe-area-inset-bottom));
+    animation: sheetSlideUp 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .modal.modal-app-dialog {
+    max-width: 360px;
+    border-radius: 18px;
+    padding: 20px 20px 18px;
+    animation: tabFadeIn 0.16s ease-out;
+  }
+  .modal.modal-notif {
+    height: 86dvh;
+    max-height: 88dvh;
+    padding: 0;
+  }
+  .modal:not(.modal-notif):not(.modal-impersonate):not(.modal-app-dialog) > .modal-head {
+    position: sticky;
+    top: 0;
+    background: var(--surface);
+    padding: 16px 0 12px;
+    margin: 0 0 12px;
+    border-bottom: 1px solid #f1f5f9;
+    z-index: 5;
+  }
+  .modal-head h3 {
+    font-size: 16px;
+  }
+
+  /* 반투명 글래스 FAB: 매니지먼트 v70 블루 글래스로 통일 */
+  #appScreen .fab {
+    background: rgba(37, 99, 235, 0.8);
+    border: 1px solid rgba(255, 255, 255, 0.26);
+    box-shadow: 0 6px 18px rgba(37, 99, 235, 0.24);
+  }
+  #appScreen .fab.is-scrolling {
+    box-shadow: 0 3px 10px rgba(37, 99, 235, 0.14);
+  }
+  #appScreen .fab:active {
+    background: rgba(29, 78, 216, 0.96);
+  }
+
+  .toast-banner {
+    bottom: calc(68px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 430px) {
+  .m-tab {
+    font-size: 10.5px;
+    letter-spacing: -0.04em;
+    padding: 0 2px;
+  }
+}
+@media (max-width: 360px) {
+  #appScreen > .mobile-nav {
+    padding-left: max(4px, env(safe-area-inset-left));
+    padding-right: max(4px, env(safe-area-inset-right));
+  }
+  .mobile-nav-inner {
+    gap: 2px;
+  }
+  .m-tab {
+    font-size: 10px;
+    letter-spacing: -0.05em;
+    padding: 0 1px;
+  }
+}

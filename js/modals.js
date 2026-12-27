@@ -7,7 +7,7 @@ import {
   TASK_STATUS_LIST,
   appRuntime,
   state,
-} from './firebase-state.js?v=3.9';
+} from './firebase-state.js?v=4';
 import {
   canEditCreativeBoard,
   canManageCreativeTeam,
@@ -19,7 +19,7 @@ import {
   getTodayKstStr,
   shiftDateStr,
   showToast,
-} from './utils.js?v=3.9';
+} from './utils.js?v=4';
 import {
   deleteCreativeProject,
   deleteCreativeRequest,
@@ -31,12 +31,12 @@ import {
   saveCreativeTask,
   saveProjectWeeklyNote,
   saveRoadmapCell,
-} from './data-sync.js?v=3.9';
+} from './data-sync.js?v=4';
 import {
   getCreativeLeadEmails,
   getEmailByStaffName,
   sendCreativeInAppNotif,
-} from './notifications.js?v=3.9';
+} from './notifications.js?v=4';
 
 export function getTopOpenModal() {
   const openList = Array.from(document.querySelectorAll('.modal-backdrop:not(.hidden)'));

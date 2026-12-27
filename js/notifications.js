@@ -9,7 +9,7 @@ import {
   onSnapshot,
   setDoc,
   state,
-} from './firebase-state.js?v=3.9';
+} from './firebase-state.js?v=4';
 import {
   canAccessCreativeWorkTabs,
   canConfirmCreativeTask,
@@ -27,8 +27,8 @@ import {
   safeDocId,
   shiftDateStr,
   showToast,
-} from './utils.js?v=3.9';
-import { closeModal, openModal, openTaskModal, showAppConfirm } from './modals.js?v=3.9';
+} from './utils.js?v=4';
+import { closeModal, openModal, openTaskModal, showAppConfirm } from './modals.js?v=4';
 
 const NOTIF_DOCK_COLLAPSED_KEY = 'mpmg_creative_notif_dock_collapsed_v1';
 const DAILY_BRIEFING_KEY_PREFIX = 'mpmg_creative_10am_briefing_v1_';

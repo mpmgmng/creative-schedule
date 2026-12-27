@@ -15,7 +15,7 @@ import {
   signOut,
   state,
   updatePassword,
-} from './firebase-state.js?v=3.9';
+} from './firebase-state.js?v=4';
 import {
   applyThemeMode,
   canAccessCreativeWorkTabs,
@@ -35,14 +35,14 @@ import {
   scrollMainToTop,
   shiftDateStr,
   showToast,
-} from './utils.js?v=3.9';
+} from './utils.js?v=4';
 import {
   checkForAppUpdate,
   ensureCreativeTasksCoverDate,
   setRenderCallback,
   startRealtimeListeners,
   stopRealtimeListeners,
-} from './data-sync.js?v=3.9';
+} from './data-sync.js?v=4';
 import {
   initNotifications,
   renderNotifSurfaces,
@@ -50,15 +50,15 @@ import {
   startCreativeNotifListener,
   updateNotifBadgeUI,
   updateReleaseBadgeUI,
-} from './notifications.js?v=3.9';
-import { bindTimelineEvents, hideHoverCard, renderTimelineTab } from './views-timeline.js?v=3.9';
+} from './notifications.js?v=4';
+import { bindTimelineEvents, hideHoverCard, renderTimelineTab } from './views-timeline.js?v=4';
 import {
   bindBoardsEvents,
   renderMyTasksTab,
   renderRequestsTab,
   renderRoadmapTab,
   renderTeamSettingsTab,
-} from './views-boards.js?v=3.9';
+} from './views-boards.js?v=4';
 import {
   bindModalEvents,
   closeModal,
@@ -68,7 +68,7 @@ import {
   openRequestModal,
   openTaskModal,
   showAppConfirm,
-} from './modals.js?v=3.9';
+} from './modals.js?v=4';
 
 // =========================================================
 // 앱 셸 & 탭 렌더링
@@ -410,9 +410,11 @@ $('btnLogout')?.addEventListener('click', async () => {
 $('currentUserChip')?.addEventListener('click', () => {
   const user = getEffectiveUser();
   if (!user) return;
-  $('accountSubInfo').textContent = `${user.name} · ${user.email}`;
+  if ($('myName')) $('myName').value = user.name || '';
+  if ($('myEmail')) $('myEmail').value = user.email || '';
   $('pwCurrent').value = '';
   $('pwNew').value = '';
+  if ($('pwConfirm')) $('pwConfirm').value = '';
   $('pwMsg').textContent = '';
   openModal('accountModal');
 });
@@ -421,14 +423,27 @@ $('passwordChangeForm')?.addEventListener('submit', async (e) => {
   e.preventDefault();
   const curUser = auth.currentUser;
   if (!curUser?.email) return;
+  const newPw = $('pwNew').value;
+  const confirmPw = $('pwConfirm')?.value ?? newPw;
+  if (newPw.length < 6) {
+    $('pwMsg').style.color = 'var(--danger)';
+    $('pwMsg').textContent = '새 비밀번호는 6자 이상 입력해 주세요.';
+    return;
+  }
+  if (newPw !== confirmPw) {
+    $('pwMsg').style.color = 'var(--danger)';
+    $('pwMsg').textContent = '새 비밀번호와 확인 입력이 일치하지 않습니다.';
+    return;
+  }
   try {
     const cred = EmailAuthProvider.credential(curUser.email, $('pwCurrent').value);
     await reauthenticateWithCredential(curUser, cred);
-    await updatePassword(curUser, $('pwNew').value);
+    await updatePassword(curUser, newPw);
     $('pwMsg').style.color = 'var(--ok)';
     $('pwMsg').textContent = '비밀번호가 변경되었습니다.';
     $('pwCurrent').value = '';
     $('pwNew').value = '';
+    if ($('pwConfirm')) $('pwConfirm').value = '';
   } catch (err) {
     $('pwMsg').style.color = 'var(--danger)';
     $('pwMsg').textContent = `변경 실패: 현재 비밀번호를 확인해 주세요. (${err?.code || '오류'})`;
