@@ -15,7 +15,7 @@ import {
   signOut,
   state,
   updatePassword,
-} from './firebase-state.js?v=8';
+} from './firebase-state.js?v=9';
 import {
   applyThemeMode,
   canAccessCreativeWorkTabs,
@@ -35,7 +35,7 @@ import {
   scrollMainToTop,
   shiftDateStr,
   showToast,
-} from './utils.js?v=8';
+} from './utils.js?v=9';
 import {
   checkForAppUpdate,
   ensureCreativeRequestsSubscribed,
@@ -44,7 +44,7 @@ import {
   setRenderCallback,
   startRealtimeListeners,
   stopRealtimeListeners,
-} from './data-sync.js?v=8';
+} from './data-sync.js?v=9';
 import {
   initNotifications,
   renderNotifSurfaces,
@@ -52,15 +52,15 @@ import {
   startCreativeNotifListener,
   updateNotifBadgeUI,
   updateReleaseBadgeUI,
-} from './notifications.js?v=8';
-import { bindTimelineEvents, hideHoverCard, renderTimelineTab } from './views-timeline.js?v=8';
+} from './notifications.js?v=9';
+import { bindTimelineEvents, hideHoverCard, renderTimelineTab } from './views-timeline.js?v=9';
 import {
   bindBoardsEvents,
   renderMyTasksTab,
   renderRequestsTab,
   renderRoadmapTab,
   renderTeamSettingsTab,
-} from './views-boards.js?v=8';
+} from './views-boards.js?v=9';
 import {
   bindModalEvents,
   closeModal,
@@ -70,7 +70,7 @@ import {
   openRequestModal,
   openTaskModal,
   showAppConfirm,
-} from './modals.js?v=8';
+} from './modals.js?v=9';
 
 // =========================================================
 // 앱 셸 & 탭 렌더링
@@ -320,20 +320,49 @@ function pushNavHistory() {
 }
 
 function getVisibleTabOrder() {
+  const selector = window.innerWidth <= 960 ? '#mobileTabs [data-tab]' : '#desktopTabs [data-tab]';
+  const list = Array.from(document.querySelectorAll(selector))
+    .filter((btn) => !btn.classList.contains('hidden'))
+    .map((btn) => btn.dataset.tab);
+  if (list.length > 0) return list;
   return Array.from(document.querySelectorAll('#desktopTabs [data-tab]'))
     .filter((btn) => !btn.classList.contains('hidden'))
     .map((btn) => btn.dataset.tab);
 }
 
-function switchTab(nextTab, pushHistory = true) {
+function switchTab(nextTab, pushHistory = true, dirHint = null) {
   if (!nextTab) return;
-  const changed = state.activeTab !== nextTab;
+  if (state.activeTab === nextTab) {
+    scrollMainToTop('smooth');
+    return;
+  }
+  const order = getVisibleTabOrder();
+  const prevIdx = order.indexOf(state.activeTab);
+  const nextIdx = order.indexOf(nextTab);
+  const animClass =
+    dirHint === 'next'
+      ? 'tab-enter-right'
+      : dirHint === 'prev'
+        ? 'tab-enter-left'
+        : prevIdx !== -1 && nextIdx !== -1
+          ? nextIdx > prevIdx
+            ? 'tab-enter-right'
+            : 'tab-enter-left'
+          : 'tab-enter-fade';
+
   state.activeTab = nextTab;
-  if (pushHistory && changed) {
+  if (pushHistory) {
     pushNavHistory();
   }
   renderAll();
   scrollMainToTop('auto');
+
+  const nextSec = $(`tab-${nextTab}`);
+  if (nextSec) {
+    nextSec.classList.remove('tab-enter-right', 'tab-enter-left', 'tab-enter-fade');
+    void nextSec.offsetWidth;
+    nextSec.classList.add(animClass);
+  }
 }
 
 // =========================================================
@@ -863,49 +892,64 @@ window.addEventListener('popstate', (e) => {
   }
 });
 
-// [v3.5] 모바일 일자별 7일 스트립 좌우 스와이프(주간 이동) + 화면 좌우 스와이프 탭 전환 (매니지먼트 v68 통일)
+// [v9] 모바일 좌우 무한 순환 탭 스와이프 (로드맵·가로칩 경계 자동 통과 + 일자별 7일 스트립 주 이동)
 (() => {
   let sx = 0;
   let sy = 0;
   let st = 0;
   let ignore = false;
   let inDateStrip = false;
+  let hScrollerEl = null;
+  let hStartScrollLeft = 0;
 
-  const isInsideHScroller = (target) => {
-    if (!target || typeof target.closest !== 'function') return false;
-    if (target.closest('.quick-chips, .impersonate-chips, .timeline-scroll-wrap, .roadmap-scroll-wrap, input, select, textarea, .modal-backdrop')) {
-      return true;
-    }
+  const findActiveHScroller = (target) => {
+    if (!target || typeof target.closest !== 'function') return null;
     let cur = target;
     while (cur && cur !== document.body) {
-      if (cur.scrollWidth > cur.clientWidth + 8) {
+      if (cur.scrollWidth > cur.clientWidth + 6) {
         const ov = getComputedStyle(cur).overflowX;
-        if (ov === 'auto' || ov === 'scroll') return true;
+        if (ov === 'auto' || ov === 'scroll') return cur;
       }
       cur = cur.parentElement;
     }
-    return false;
+    return null;
   };
 
   document.addEventListener('touchstart', (e) => {
     if (window.innerWidth > 960 || e.touches.length !== 1) {
       ignore = true;
+      st = 0;
       return;
     }
     if (document.body.classList.contains('modal-open') || $('appScreen')?.classList.contains('hidden')) {
       ignore = true;
+      st = 0;
       return;
     }
     const tx = e.touches[0].clientX;
-    if (tx <= 28 || tx >= window.innerWidth - 28) {
+    if (tx <= 24 || tx >= window.innerWidth - 24) {
       ignore = true;
+      st = 0;
+      return;
+    }
+    if (e.target?.closest?.('input, select, textarea, .modal-backdrop')) {
+      ignore = true;
+      st = 0;
       return;
     }
     inDateStrip = Boolean(e.target?.closest?.('.m-date-strip'));
-    ignore = !inDateStrip && isInsideHScroller(e.target);
+    hScrollerEl = inDateStrip ? null : findActiveHScroller(e.target);
+    hStartScrollLeft = hScrollerEl ? hScrollerEl.scrollLeft : 0;
+    ignore = false;
     sx = tx;
     sy = e.touches[0].clientY;
     st = Date.now();
+  }, { passive: true });
+
+  document.addEventListener('touchcancel', () => {
+    ignore = true;
+    st = 0;
+    hScrollerEl = null;
   }, { passive: true });
 
   document.addEventListener('touchend', (e) => {
@@ -914,7 +958,10 @@ window.addEventListener('popstate', (e) => {
     const dt = Date.now() - st;
     const dx = e.changedTouches[0].clientX - sx;
     const dy = e.changedTouches[0].clientY - sy;
+    const scroller = hScrollerEl;
+    const startLeft = hStartScrollLeft;
     st = 0;
+    hScrollerEl = null;
 
     if (inDateStrip) {
       if (dt < 550 && Math.abs(dx) >= 42 && Math.abs(dx) > Math.abs(dy) * 1.4) {
@@ -927,13 +974,30 @@ window.addEventListener('popstate', (e) => {
       return;
     }
 
-    if (dt < 700 && Math.abs(dx) > 54 && Math.abs(dx) > Math.abs(dy) * 1.45) {
+    if (dt < 720 && Math.abs(dx) > 52 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      // 가로 스크롤 영역(로드맵 표, 필터 칩 등)에서는 실제 가로 스크롤이 일어났으면 존중하고,
+      // 이미 좌/우 끝자락에 닿아 더 스크롤되지 않는 방향이면 자연스럽게 이전/다음 탭으로 순환 전환!
+      if (scroller) {
+        const maxLeft = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
+        const didScrollH = Math.abs(scroller.scrollLeft - startLeft) > 6;
+        const atLeftEdge = startLeft <= 3 && scroller.scrollLeft <= 3;
+        const atRightEdge = startLeft >= maxLeft - 3 && scroller.scrollLeft >= maxLeft - 3;
+        if (didScrollH) return;
+        if (dx < 0 && !atRightEdge) return;
+        if (dx > 0 && !atLeftEdge) return;
+      }
+
       const order = getVisibleTabOrder();
       if (order.length <= 1) return;
       const idx = order.indexOf(state.activeTab);
       if (idx === -1) return;
-      const nextIdx = dx < 0 ? (idx + 1) % order.length : (idx - 1 + order.length) % order.length;
-      switchTab(order[nextIdx]);
+      if (dx < 0) {
+        const nextIdx = (idx + 1) % order.length;
+        switchTab(order[nextIdx], true, 'next');
+      } else {
+        const prevIdx = (idx - 1 + order.length) % order.length;
+        switchTab(order[prevIdx], true, 'prev');
+      }
     }
   }, { passive: true });
 })();

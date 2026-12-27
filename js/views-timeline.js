@@ -1,5 +1,5 @@
 // MPMG MUSIC Creative Calendar v3 — js/views-timeline.js
-import { $, state } from './firebase-state.js?v=8';
+import { $, state } from './firebase-state.js?v=9';
 import {
   buildTimelineColumns,
   canAccessCreativeWorkTabs,
@@ -18,18 +18,18 @@ import {
   getWeekDates,
   shiftDateStr,
   showToast,
-} from './utils.js?v=8';
-import { ensureCreativeTasksCoverDate, importRealDesignSheetData, saveCreativeTask } from './data-sync.js?v=8';
+} from './utils.js?v=9';
+import { ensureCreativeTasksCoverDate, importRealDesignSheetData, saveCreativeTask } from './data-sync.js?v=9';
 import {
   getCreativeLeadEmails,
   getEmailByStaffName,
   sendCreativeInAppNotif,
-} from './notifications.js?v=8';
+} from './notifications.js?v=9';
 import {
   openProjectModal,
   openQuickDayModal,
   openTaskModal,
-} from './modals.js?v=8';
+} from './modals.js?v=9';
 
 let hoverTimer = 0;
 
@@ -98,8 +98,10 @@ function getFilteredProjectsAndTasks(user) {
   return { displayMembers, projects, tasks, canEdit, today };
 }
 
-function getProjectDeadlineAndProgress(projId) {
-  const pTasks = state.tasks.filter((t) => t.projectId === projId);
+function getProjectDeadlineAndProgress(projId, tasksByProjId = null) {
+  const pTasks = tasksByProjId
+    ? (tasksByProjId.get(projId) || [])
+    : state.tasks.filter((t) => t.projectId === projId);
   const total = pTasks.length;
   const done = pTasks.filter((t) => t.status === 'done').length;
   const pct = total > 0 ? Math.round((done / total) * 100) : 0;
@@ -297,6 +299,13 @@ export function renderTimelineTab() {
     const k = `${t.projectId}__${t.date}`;
     if (!tasksByKey.has(k)) tasksByKey.set(k, []);
     tasksByKey.get(k).push(t);
+  }
+  const tasksByProjId = new Map();
+  for (const t of state.tasks) {
+    if (!t || !t.projectId) continue;
+    let arr = tasksByProjId.get(t.projectId);
+    if (!arr) { arr = []; tasksByProjId.set(t.projectId, arr); }
+    arr.push(t);
   }
 
   const teamEventCells = cols.map((c) => {
@@ -501,7 +510,7 @@ export function renderTimelineTab() {
 
         for (const proj of mProjects) {
           const theme = getCategoryTheme(proj.category);
-          const { total, done, pct, dday, activeStage, hasBottleneck } = getProjectDeadlineAndProgress(proj.id);
+          const { total, done, pct, dday, activeStage, hasBottleneck } = getProjectDeadlineAndProgress(proj.id, tasksByProjId);
           let ddayBadge = '';
           if (dday !== null) {
             const urgent = dday <= 2;

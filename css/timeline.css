@@ -1820,3 +1820,54 @@ body.is-grab-panning {
   padding: 1px 5px;
   font-size: 9.5px;
 }
+
+/* =========================================================
+   [v9] PC 담당자 행 '+ 추가' 버튼 줄바꿈 방지 및 우측 끝선 일렬 정렬
+   ========================================================= */
+.ct-table.is-compact .ct-col-proj {
+  left: 82px;
+  width: 176px;
+  min-width: 176px;
+  max-width: 176px;
+}
+.ct-member-head-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+.ct-member-name-wrap {
+  display: inline-flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-wrap: nowrap;
+  gap: 4px;
+  overflow: hidden;
+}
+.ct-member-name-wrap .badge {
+  flex-shrink: 0;
+  height: 17px;
+  padding: 0 5px;
+  font-size: 10px;
+  line-height: 1;
+}
+.ct-member-stat-pill {
+  flex-shrink: 0;
+}
+.ct-add-proj-mini {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  white-space: nowrap;
+  height: 22px;
+  padding: 0 7px;
+  line-height: 1;
+  font-size: 11px;
+  font-weight: 800;
+  border-radius: 6px;
+}
