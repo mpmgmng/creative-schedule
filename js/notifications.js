@@ -9,12 +9,13 @@ import {
   onSnapshot,
   setDoc,
   state,
-} from './firebase-state.js?v=4';
+} from './firebase-state.js?v=5';
 import {
   canAccessCreativeWorkTabs,
   canConfirmCreativeTask,
   esc,
   formatShortDate,
+  formatShortDateDot,
   formatShortTimestamp,
   getCreativeMembers,
   getDdayDiff,
@@ -27,8 +28,8 @@ import {
   safeDocId,
   shiftDateStr,
   showToast,
-} from './utils.js?v=4';
-import { closeModal, openModal, openTaskModal, showAppConfirm } from './modals.js?v=4';
+} from './utils.js?v=5';
+import { closeModal, openModal, openTaskModal, showAppConfirm } from './modals.js?v=5';
 
 const NOTIF_DOCK_COLLAPSED_KEY = 'mpmg_creative_notif_dock_collapsed_v1';
 const DAILY_BRIEFING_KEY_PREFIX = 'mpmg_creative_10am_briefing_v1_';
@@ -174,7 +175,7 @@ export function showRichNotifPopup(opts = {}) {
     ${body ? `<div class="inapp-popup-body">${esc(body)}</div>` : ''}
     <div class="inapp-popup-actions">
       ${canMarkRead ? '<button type="button" class="inapp-popup-btn" data-popup-read="1">읽음</button>' : ''}
-      <button type="button" class="inapp-popup-btn is-primary" data-popup-open="1">${taskId ? '작업 보기' : '확인'}</button>
+      <button type="button" class="inapp-popup-btn is-primary" data-popup-open="1">${taskId ? '바로 보기' : '알림함'}</button>
     </div>
   `;
 
@@ -633,7 +634,7 @@ function renderBriefingInto(cardEl, { isDock = true } = {}) {
       <div class="notif-summary-row">
         <div class="notif-summary-title-wrap">
           <span class="notif-summary-title">업무 브리핑</span>
-          <span class="notif-summary-date">${esc(formatShortDate(data.today))}</span>
+          <span class="notif-summary-date">${esc(formatShortDateDot(data.today))}</span>
         </div>
         ${linksHtml}
       </div>
@@ -646,7 +647,7 @@ function renderBriefingInto(cardEl, { isDock = true } = {}) {
       <div class="notif-summary-row">
         <div class="notif-summary-title-wrap">
           <span class="notif-summary-title">업무 브리핑</span>
-          <span class="notif-summary-date">${esc(formatShortDate(data.today))}</span>
+          <span class="notif-summary-date">${esc(formatShortDateDot(data.today))}</span>
         </div>
         ${linksHtml}
       </div>
@@ -698,7 +699,7 @@ function renderNotifSurface(target) {
   else if (notifFilterMode === 'collab') filtered = collab;
 
   if (filtered.length === 0) {
-    listEl.innerHTML = `<div class="grouped-empty-state">${items.length === 0 ? '도착한 알림이 없습니다.' : '해당 필터에 알림이 없습니다.'}</div>`;
+    listEl.innerHTML = `<div class="grouped-empty-state">${items.length === 0 ? '도착한 알림이 없습니다.' : '선택한 필터에 해당하는 알림이 없습니다.'}</div>`;
     return;
   }
 

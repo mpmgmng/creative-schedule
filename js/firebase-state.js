@@ -215,6 +215,8 @@ export const state = {
   unsubs: [],
   notifUnsub: null,
   taskUnsub: null,
+  requestsUnsub: null,
+  roadmapUnsub: null,
   subscribedRange: { start: '', end: '' },
 };
 

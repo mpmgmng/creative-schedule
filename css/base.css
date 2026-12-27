@@ -1012,7 +1012,7 @@ body:has(#appScreen:not(.hidden)) {
   flex-shrink: 0;
 }
 .notif-meta-note { font-size: 11px; color: var(--muted); font-weight: 600; }
-.notif-clear-read-btn { min-height: 24px !important; height: 24px; padding: 0 8px !important; font-size: 11px !important; }
+.notif-clear-read-btn { min-height: 26px; height: 26px; padding: 0 9px; font-size: 11px; border-radius: 7px; }
 
 .notif-list {
   display: flex;
@@ -1197,7 +1197,7 @@ body:has(#appScreen:not(.hidden)) {
     display: inline-flex; align-items: center; justify-content: center;
   }
   .notif-dock-head-actions { display: flex; align-items: center; gap: 5px; }
-  .notif-dock-mini-btn { min-height: 24px !important; height: 24px; padding: 0 7px !important; font-size: 11px !important; }
+  .notif-dock-mini-btn { min-height: 26px; height: 26px; padding: 0 8px; font-size: 11px; border-radius: 7px; }
   .notif-dock-collapse-btn {
     width: 24px; height: 24px; border: 1px solid var(--border); border-radius: 6px;
     background: var(--surface-2); color: var(--muted); font-size: 14px; cursor: pointer;

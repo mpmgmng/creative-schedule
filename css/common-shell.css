@@ -1,0 +1,1171 @@
+/* =========================================================
+   MPMG MUSIC Unified Common Shell & Notification System
+   Single Source of Truth shared identically by Schedule & Creative
+   ========================================================= */
+
+/* 1. 상단바 · 브랜드 · 앱 전환 스위치 · 우측 버튼 규격 */
+#appScreen > .topbar {
+  position: relative;
+  top: auto;
+  z-index: 30;
+  flex-shrink: 0;
+  padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+  padding-top: calc(10px + env(safe-area-inset-top));
+  padding-bottom: 10px;
+  padding-left: 16px;
+  padding-right: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: nowrap;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border);
+}
+#appScreen > .topbar > .topbar-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex-shrink: 0;
+}
+#appScreen > .topbar .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+}
+#appScreen > .topbar .sync-dot,
+.sync-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.2);
+  flex-shrink: 0;
+}
+#appScreen > .topbar .app-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: #f1f5f9;
+  flex-shrink: 0;
+}
+#appScreen > .topbar .app-sw-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+#appScreen > .topbar .app-sw-item.is-current {
+  background: #ffffff;
+  color: var(--brand-mpmg);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1);
+  cursor: default;
+}
+#appScreen > .topbar > .top-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: nowrap;
+  margin-left: auto;
+  min-width: 0;
+}
+#appScreen > .topbar .top-right-cluster {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-left: auto;
+}
+#appScreen > .topbar .user-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1;
+  box-sizing: border-box;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  cursor: pointer;
+}
+#appScreen > .topbar .user-chip.has-team { padding-left: 6px; }
+#appScreen > .topbar .user-chip.has-role { padding-right: 6px; }
+#appScreen > .topbar .user-chip .uc-team {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+}
+#appScreen > .topbar .user-chip .uc-name {
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+#appScreen > .topbar .user-chip .uc-role-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+}
+#appScreen > .topbar .top-icon-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 34px;
+  padding: 2px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: #f8fafc;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+#appScreen > .topbar .top-icon-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: #475569;
+  cursor: pointer;
+}
+#appScreen > .topbar .top-icon-btn svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+#appScreen > .topbar > .topbar-sys-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+#appScreen > .topbar > .topbar-sys-actions .btn-sm {
+  height: 34px;
+  min-height: 34px;
+  padding: 0 11px;
+  font-size: 12.5px;
+  font-weight: 700;
+  border-radius: 9px;
+  line-height: 1;
+  box-sizing: border-box;
+}
+
+/* 2. 시점 전환 바 (2줄 통일) */
+#appScreen > .impersonate-bar {
+  flex-shrink: 0;
+  background: #1e293b;
+  color: #f8fafc;
+  padding: 8px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  font-size: 12.5px;
+}
+#appScreen > .impersonate-bar .impersonate-chips {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  width: 100%;
+  max-width: 100%;
+}
+#appScreen > .impersonate-bar .impersonate-chips::-webkit-scrollbar { display: none; }
+#appScreen > .impersonate-bar .imp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid #475569;
+  background: #0f172a;
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.15;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 0.14s, color 0.14s, border-color 0.14s;
+}
+#appScreen > .impersonate-bar .imp-chip:hover {
+  border-color: #94a3b8;
+  color: #ffffff;
+}
+#appScreen > .impersonate-bar .imp-chip.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+/* 3. 데스크톱 상단 탭 바 (높이·글자색·밑줄·배지 픽셀 100% 동일) */
+#appScreen > .desktop-tabs-bar {
+  position: relative;
+  top: auto;
+  z-index: 26;
+  flex-shrink: 0;
+  background: rgba(244, 246, 249, 0.94);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border);
+  transition: background-color 0.16s ease, box-shadow 0.16s ease;
+}
+#appScreen > .desktop-tabs-bar.is-stuck {
+  background: rgba(255, 255, 255, 0.97);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+}
+#appScreen > .desktop-tabs-bar .desktop-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  padding: 4px 16px 0;
+  max-width: 1400px;
+  margin: 0 auto;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+#appScreen > .desktop-tabs-bar.has-notif-dock .desktop-tabs {
+  max-width: 1680px;
+}
+#appScreen > .desktop-tabs-bar .desktop-tabs::-webkit-scrollbar { display: none; }
+#appScreen > .desktop-tabs-bar .tab-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 128px;
+  height: 36px;
+  padding: 0 18px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+@media (hover: hover) and (pointer: fine) {
+  #appScreen > .desktop-tabs-bar .tab-btn:hover {
+    color: var(--text);
+  }
+}
+#appScreen > .desktop-tabs-bar .tab-btn.active {
+  color: var(--text);
+  font-weight: 800;
+}
+#appScreen > .desktop-tabs-bar .tab-btn.active::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: -1px;
+  height: 2.5px;
+  border-radius: 2px 2px 0 0;
+  background: var(--primary);
+}
+.tab-count-pill,
+.tab-unread-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+/* 4. 중앙 워크스페이스 · 메인 스크롤 · 패널 · 상단 고정 헤더 */
+#appScreen > .app-workspace {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 10px 16px 12px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+#appScreen > .app-workspace > .main {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  max-width: none;
+  width: 100%;
+  margin: 0;
+  padding: 0 2px 10px 0;
+  overflow-y: auto;
+  overflow-x: clip;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+#appScreen .panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  box-shadow: var(--shadow);
+  margin-bottom: 16px;
+  min-width: 0;
+}
+#appScreen .main > section > .panel:last-child {
+  margin-bottom: 0;
+}
+#appScreen .sched-sticky-bar,
+#appScreen .tab-sticky-head {
+  position: sticky;
+  top: 0;
+  z-index: 22;
+  margin: -16px -16px 14px;
+  padding: 12px 16px 10px;
+  border-radius: 11px 11px 0 0;
+  background: rgba(255, 255, 255, 0.97);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 -1px 0 #ffffff;
+  transition: box-shadow 0.16s ease, border-radius 0.16s ease;
+}
+#appScreen .sched-sticky-bar.is-stuck,
+#appScreen .tab-sticky-head.is-stuck {
+  border-radius: 0;
+  box-shadow: 0 -1px 0 #ffffff, 0 4px 14px rgba(15, 23, 42, 0.06);
+}
+
+/* 5. 알림함 (PC 우측 고정 사이드바 + 모바일 바텀시트 + 브리핑 + 필터 + 카드 + 인앱 팝업) */
+#notifDock .notif-dock-head {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px 10px;
+  border-bottom: 1px solid var(--border);
+}
+@media (min-width: 1120px) {
+  #appScreen > .app-workspace.has-notif-dock {
+    max-width: 1680px;
+    margin: 0 auto;
+    padding: 10px 16px 12px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 336px;
+    gap: 14px;
+    align-items: stretch;
+  }
+  #appScreen > .app-workspace.has-notif-dock > .main {
+    padding: 0 2px 10px 0;
+  }
+  #appScreen > .app-workspace.has-notif-dock > .notif-dock:not(.hidden) {
+    display: flex;
+    flex-direction: column;
+    position: static;
+    top: auto;
+    height: 100%;
+    min-height: 0;
+    max-height: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  #notifDock .notif-dock-title-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+  }
+  #notifDock .notif-dock-title {
+    margin: 0;
+    font-size: 14.5px;
+    font-weight: 800;
+    color: var(--text);
+    letter-spacing: -0.02em;
+  }
+  #notifDock .notif-dock-unread-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 19px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--danger);
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+  #notifDock .notif-dock-head-actions {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+  #notifDock .notif-dock-mini-btn {
+    min-height: 26px;
+    height: 26px;
+    padding: 0 8px;
+    font-size: 11px;
+    border-radius: 7px;
+  }
+  #notifDock .notif-dock-collapse-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: #f8fafc;
+    color: var(--muted);
+    font-size: 15px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background-color 0.14s, color 0.14s;
+  }
+  #notifDock .notif-dock-collapse-btn:hover {
+    background: #f1f5f9;
+    color: var(--text);
+  }
+  #notifDock .notif-summary-card {
+    flex-shrink: 0;
+    margin: 10px 12px 0;
+    padding: 10px 11px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: #f8fafc;
+  }
+  #notifDock .notif-filter-bar {
+    flex-shrink: 0;
+    padding: 9px 12px 6px;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: center;
+    gap: 4px;
+    overflow-x: visible;
+  }
+  #notifDock .notif-filter-btn {
+    min-height: 27px;
+    padding: 0 4px;
+    font-size: 11px;
+    border-radius: 7px;
+    text-align: center;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 0.14s, color 0.14s, border-color 0.14s;
+  }
+  #notifDock .notif-filter-btn.active {
+    background: var(--brand-mpmg);
+    border-color: var(--brand-mpmg);
+    color: #ffffff;
+  }
+  #notifDock .notif-meta-bar {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0;
+    min-height: 28px;
+    padding: 4px 12px 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  #notifDock .notif-dock-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+    padding: 8px 12px 14px;
+  }
+  body.has-notif-dock .inapp-popup-stack {
+    right: 364px;
+  }
+}
+
+.notif-clear-read-btn {
+  min-height: 26px;
+  height: 26px;
+  padding: 0 9px;
+  font-size: 11px;
+  border-radius: 7px;
+}
+.notif-meta-note {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.notif-item-row {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+.notif-item-row .notif-item {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transition: background-color 0.12s, border-color 0.12s;
+}
+.notif-item-row .notif-item.is-unread {
+  background: var(--brand-mpmg-soft);
+  border-color: var(--brand-mpmg-border);
+}
+.notif-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--text);
+}
+.notif-item-time {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.notif-item-body {
+  font-size: 12.5px;
+  color: #334155;
+  line-height: 1.45;
+  word-break: keep-all;
+}
+.notif-read-check {
+  flex-shrink: 0;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--brand-mpmg-border);
+  background: var(--brand-mpmg-soft);
+  color: var(--brand-mpmg);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 0.14s, color 0.14s, transform 0.1s;
+}
+.notif-read-check:hover {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+.notif-summary-preview {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 31px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: #ffffff;
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  transition: background-color 0.13s, border-color 0.13s;
+}
+.briefing-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 31px;
+  padding: 4px 6px;
+  line-height: 1;
+  transition: background-color 0.14s, color 0.14s, box-shadow 0.14s;
+}
+
+/* 리치 인앱 팝업 규격 통일 */
+.inapp-popup-card {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 13px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.97);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--brand-mpmg);
+  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.16);
+}
+.inapp-popup-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.inapp-popup-body {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 12.5px;
+  color: #334155;
+  line-height: 1.45;
+  word-break: keep-all;
+}
+.inapp-popup-btn {
+  min-height: 27px;
+  height: 27px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: #f8fafc;
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.inapp-popup-btn.is-primary {
+  background: var(--brand-mpmg);
+  border-color: var(--brand-mpmg);
+  color: #ffffff;
+}
+
+/* 알림함 모달 (PC & 모바일 통일) */
+.modal.modal-notif {
+  max-width: 480px;
+  max-height: 86vh;
+  border-radius: 18px;
+  padding: 0;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+.modal.modal-notif > .modal-head {
+  position: static;
+  top: auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 18px 12px;
+  margin: 0;
+  background: #ffffff;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.modal.modal-notif > .notif-meta-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+  padding: 8px 18px 6px;
+  margin: 0;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.modal.modal-notif > .notif-list {
+  flex: 1 1 0%;
+  min-height: 0;
+  max-height: none;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: 10px 16px 12px;
+}
+.modal.modal-notif .notif-mobile-dock {
+  flex-shrink: 0;
+  position: relative;
+  z-index: 6;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  padding: 8px 14px calc(12px + env(safe-area-inset-bottom));
+  box-shadow: 0 -6px 18px rgba(15, 23, 42, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.modal.modal-notif .notif-mobile-dock .notif-filter-bar {
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  overflow-x: visible;
+}
+.modal.modal-notif .notif-mobile-dock .notif-filter-btn {
+  min-height: 32px;
+  padding: 0 4px;
+  font-size: 11px;
+  text-align: center;
+  justify-content: center;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-weight: 700;
+  cursor: pointer;
+}
+.modal.modal-notif .notif-mobile-dock .notif-filter-btn.active {
+  background: var(--brand-mpmg);
+  border-color: var(--brand-mpmg);
+  color: #ffffff;
+}
+.modal.modal-notif .notif-mobile-dock .notif-summary-card {
+  margin: 0;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: #f8fafc;
+  flex-shrink: 0;
+}
+
+/* 6. 공통 모달 헤더 & 닫기 버튼 & 부제목 & 토스트 규격 */
+.modal-head h3 {
+  margin: 0;
+  font-size: 18px;
+  letter-spacing: -0.02em;
+}
+.modal-sub,
+.staff-modal-sub {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+.modal-close-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: #f8fafc;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.toast-banner {
+  bottom: 28px;
+  padding: 10px 18px;
+  font-size: 13px;
+  max-width: calc(100vw - 32px);
+}
+
+/* 7. 모바일(<= 960px) 전 공통 셸 픽셀 통일 */
+@media (max-width: 960px) {
+  #appScreen > .topbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    row-gap: 7px;
+    column-gap: 6px;
+    padding: calc(8px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
+    padding-top: calc(8px + env(safe-area-inset-top));
+    padding-bottom: 8px;
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+  }
+  #appScreen > .desktop-tabs-bar,
+  #appScreen > .desktop-tabs-bar .desktop-tabs {
+    display: none;
+  }
+  #appScreen > .app-workspace {
+    padding: 8px 10px 0;
+  }
+  #appScreen > .app-workspace > .main {
+    padding: 0 0 24px;
+    scrollbar-gutter: auto;
+  }
+  #appScreen .panel {
+    padding: 14px 12px;
+  }
+  #appScreen .sched-sticky-bar,
+  #appScreen .tab-sticky-head {
+    margin: -14px -12px 10px;
+    padding: 10px 12px 8px;
+  }
+  .modal-head h3 {
+    font-size: 16px;
+  }
+  .modal.modal-notif {
+    height: 86dvh;
+    max-height: 88dvh;
+    max-width: 100%;
+    border-radius: 22px 22px 0 0;
+    padding: 0;
+  }
+  .modal.modal-notif > .modal-head {
+    position: static;
+    top: auto;
+    padding: 12px 16px 10px;
+    margin: 0;
+  }
+  .modal.modal-notif > .notif-meta-bar {
+    padding: 6px 16px 6px;
+    margin: 0;
+  }
+  .modal.modal-notif > .notif-list {
+    padding: 8px 14px 10px;
+  }
+  .modal.modal-notif .notif-mobile-dock {
+    max-height: 62dvh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 8px 14px calc(14px + env(safe-area-inset-bottom));
+  }
+  .modal.modal-notif .mobile-briefing-drawer .briefing-inline-list {
+    max-height: min(168px, 24dvh);
+  }
+  #appScreen > .mobile-nav {
+    display: block;
+    position: static;
+    top: auto;
+    bottom: auto;
+    left: auto;
+    right: auto;
+    width: 100%;
+    flex-shrink: 0;
+    background: #ffffff;
+    border-top: 1px solid var(--border);
+    padding: 6px max(8px, env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-right));
+    padding-left: max(8px, env(safe-area-inset-left));
+    padding-right: max(8px, env(safe-area-inset-right));
+    contain: none;
+    touch-action: manipulation;
+  }
+  #appScreen > .mobile-nav .mobile-nav-inner {
+    display: flex;
+    justify-content: space-around;
+    gap: 4px;
+  }
+  #appScreen > .mobile-nav .m-tab {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 4px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.15;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  #appScreen > .mobile-nav .m-tab.active {
+    color: var(--primary);
+    background: #eff6ff;
+  }
+  #appScreen .fab {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    right: 14px;
+    bottom: calc(68px + env(safe-area-inset-bottom));
+    width: auto;
+    min-width: 78px;
+    height: 40px;
+    padding: 0 14px 0 11px;
+    border-radius: 999px;
+    gap: 5px;
+    background: rgba(37, 99, 235, 0.8);
+    border: 1px solid rgba(255, 255, 255, 0.26);
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 700;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 6px 18px rgba(37, 99, 235, 0.24);
+    opacity: 0.88;
+  }
+  #appScreen .fab.is-scrolling {
+    opacity: 0.42;
+    transform: scale(0.95);
+    box-shadow: 0 3px 10px rgba(37, 99, 235, 0.14);
+  }
+  .toast-banner {
+    bottom: calc(68px + env(safe-area-inset-bottom));
+  }
+}
+
+/* 좁은 모바일 (갤럭시 Z 폴드 커버 디스플레이 등 <= 430px / <= 360px) */
+@media (max-width: 430px) {
+  #appScreen > .mobile-nav .m-tab {
+    font-size: 10.5px;
+    letter-spacing: -0.04em;
+    padding: 0 2px;
+  }
+}
+@media (max-width: 360px) {
+  #appScreen > .mobile-nav {
+    padding-left: max(4px, env(safe-area-inset-left));
+    padding-right: max(4px, env(safe-area-inset-right));
+  }
+  #appScreen > .mobile-nav .mobile-nav-inner {
+    gap: 2px;
+  }
+  #appScreen > .mobile-nav .m-tab {
+    font-size: 10px;
+    letter-spacing: -0.05em;
+    padding: 0 1px;
+  }
+}
+
+/* 8. 다크모드 전 공통 컴포넌트 100% 통일 */
+[data-theme="dark"] #appScreen > .topbar {
+  background: rgba(17, 24, 39, 0.92);
+  border-bottom-color: var(--border);
+}
+[data-theme="dark"] #appScreen > .topbar .app-switcher {
+  background: var(--surface-2);
+  border-color: var(--border);
+}
+[data-theme="dark"] #appScreen > .topbar .app-sw-item.is-current {
+  background: var(--surface-3);
+  color: var(--brand-mpmg);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+[data-theme="dark"] #appScreen > .topbar .user-chip {
+  background: var(--surface-2);
+  border-color: var(--border);
+  color: var(--text);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+[data-theme="dark"] #appScreen > .topbar .top-icon-group {
+  background: var(--surface-2);
+  border-color: var(--border);
+}
+[data-theme="dark"] #appScreen > .topbar .top-icon-btn {
+  color: #cbd5e1;
+}
+[data-theme="dark"] #appScreen > .impersonate-bar {
+  background: #090e1a;
+  border-bottom: 1px solid var(--border);
+}
+[data-theme="dark"] #appScreen > .impersonate-bar .imp-chip {
+  background: var(--surface-2);
+  border-color: #334155;
+  color: #cbd5e1;
+}
+[data-theme="dark"] #appScreen > .impersonate-bar .imp-chip.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+[data-theme="dark"] #appScreen > .desktop-tabs-bar {
+  background: rgba(11, 17, 32, 0.92);
+  border-bottom-color: var(--border);
+}
+[data-theme="dark"] #appScreen > .desktop-tabs-bar.is-stuck {
+  background: rgba(17, 24, 39, 0.96);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.3);
+}
+[data-theme="dark"] #appScreen > .desktop-tabs-bar .tab-btn.active {
+  color: var(--text);
+}
+[data-theme="dark"] #appScreen > .desktop-tabs-bar .tab-btn.active::after {
+  background: var(--primary);
+}
+[data-theme="dark"] #appScreen .sched-sticky-bar,
+[data-theme="dark"] #appScreen .tab-sticky-head {
+  background: rgba(17, 24, 39, 0.96);
+  border-bottom-color: var(--border);
+  box-shadow: 0 -1px 0 var(--surface);
+}
+[data-theme="dark"] #appScreen .sched-sticky-bar.is-stuck,
+[data-theme="dark"] #appScreen .tab-sticky-head.is-stuck {
+  box-shadow: 0 -1px 0 var(--surface), 0 6px 18px rgba(0, 0, 0, 0.36);
+}
+[data-theme="dark"] #notifDock .notif-dock-head {
+  border-bottom-color: var(--border);
+}
+[data-theme="dark"] #notifDock .notif-dock-collapse-btn {
+  background: var(--surface-2);
+  border-color: var(--border);
+  color: #cbd5e1;
+}
+[data-theme="dark"] #notifDock .notif-dock-collapse-btn:hover {
+  background: var(--surface-3);
+  color: #ffffff;
+}
+[data-theme="dark"] #notifDock .notif-summary-card,
+[data-theme="dark"] .modal.modal-notif .notif-mobile-dock .notif-summary-card {
+  background: var(--surface-2);
+  border-color: var(--border);
+}
+[data-theme="dark"] #notifDock .notif-filter-btn,
+[data-theme="dark"] .modal.modal-notif .notif-mobile-dock .notif-filter-btn {
+  background: var(--surface-2);
+  border-color: var(--border);
+  color: var(--muted);
+}
+[data-theme="dark"] #notifDock .notif-filter-btn.active,
+[data-theme="dark"] .modal.modal-notif .notif-mobile-dock .notif-filter-btn.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+[data-theme="dark"] .notif-item-row .notif-item {
+  background: var(--surface-2);
+  border-color: var(--border);
+}
+[data-theme="dark"] .notif-item-row .notif-item.is-unread {
+  background: rgba(99, 102, 241, 0.18);
+  border-color: var(--brand-mpmg-border);
+}
+[data-theme="dark"] .notif-item-body {
+  color: #cbd5e1;
+}
+[data-theme="dark"] .notif-summary-preview {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--text);
+}
+[data-theme="dark"] .inapp-popup-card {
+  background: rgba(17, 24, 39, 0.96);
+  border-color: var(--border);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+}
+[data-theme="dark"] .inapp-popup-body {
+  color: #cbd5e1;
+}
+[data-theme="dark"] .inapp-popup-btn {
+  background: var(--surface-2);
+  border-color: var(--border);
+  color: var(--text);
+}
+[data-theme="dark"] .inapp-popup-btn.is-primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+[data-theme="dark"] .modal-close-icon {
+  background: var(--surface-2);
+  border-color: var(--border);
+  color: #cbd5e1;
+}
+[data-theme="dark"] .modal.modal-notif {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+}
+[data-theme="dark"] .modal.modal-notif > .modal-head {
+  background: var(--surface);
+  border-bottom-color: var(--border);
+}
+[data-theme="dark"] .modal.modal-notif .notif-mobile-dock {
+  background: var(--surface);
+  border-top-color: var(--border);
+  box-shadow: 0 -8px 22px rgba(0, 0, 0, 0.42);
+}
+[data-theme="dark"] .toast-banner {
+  background: rgba(30, 41, 59, 0.96);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+}
+@media (max-width: 960px) {
+  [data-theme="dark"] #appScreen > .mobile-nav {
+    background: rgba(17, 24, 39, 0.97);
+    border-top-color: var(--border);
+  }
+  [data-theme="dark"] #appScreen > .mobile-nav .m-tab.active {
+    color: #93c5fd;
+    background: rgba(59, 130, 246, 0.18);
+  }
+  [data-theme="dark"] #appScreen .fab {
+    background: rgba(59, 130, 246, 0.78);
+    border-color: rgba(147, 197, 253, 0.3);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42);
+  }
+}

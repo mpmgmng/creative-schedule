@@ -15,7 +15,7 @@ import {
   signOut,
   state,
   updatePassword,
-} from './firebase-state.js?v=4';
+} from './firebase-state.js?v=5';
 import {
   applyThemeMode,
   canAccessCreativeWorkTabs,
@@ -35,14 +35,16 @@ import {
   scrollMainToTop,
   shiftDateStr,
   showToast,
-} from './utils.js?v=4';
+} from './utils.js?v=5';
 import {
   checkForAppUpdate,
+  ensureCreativeRequestsSubscribed,
+  ensureCreativeRoadmapSubscribed,
   ensureCreativeTasksCoverDate,
   setRenderCallback,
   startRealtimeListeners,
   stopRealtimeListeners,
-} from './data-sync.js?v=4';
+} from './data-sync.js?v=5';
 import {
   initNotifications,
   renderNotifSurfaces,
@@ -50,15 +52,15 @@ import {
   startCreativeNotifListener,
   updateNotifBadgeUI,
   updateReleaseBadgeUI,
-} from './notifications.js?v=4';
-import { bindTimelineEvents, hideHoverCard, renderTimelineTab } from './views-timeline.js?v=4';
+} from './notifications.js?v=5';
+import { bindTimelineEvents, hideHoverCard, renderTimelineTab } from './views-timeline.js?v=5';
 import {
   bindBoardsEvents,
   renderMyTasksTab,
   renderRequestsTab,
   renderRoadmapTab,
   renderTeamSettingsTab,
-} from './views-boards.js?v=4';
+} from './views-boards.js?v=5';
 import {
   bindModalEvents,
   closeModal,
@@ -68,7 +70,7 @@ import {
   openRequestModal,
   openTaskModal,
   showAppConfirm,
-} from './modals.js?v=4';
+} from './modals.js?v=5';
 
 // =========================================================
 // 앱 셸 & 탭 렌더링
@@ -277,19 +279,25 @@ function renderAppShell() {
   updateReleaseBadgeUI();
 }
 
-function renderActiveTab() {
+function renderActiveTab(opts = {}) {
   if (!getEffectiveUser()) return;
   if (state.activeTab === 'timeline') renderTimelineTab();
   else if (state.activeTab === 'mytasks') renderMyTasksTab();
-  else if (state.activeTab === 'requests') renderRequestsTab();
-  else if (state.activeTab === 'roadmap') renderRoadmapTab();
-  else if (state.activeTab === 'team') renderTeamSettingsTab();
-  renderNotifSurfaces();
+  else if (state.activeTab === 'requests') {
+    ensureCreativeRequestsSubscribed();
+    renderRequestsTab();
+  } else if (state.activeTab === 'roadmap') {
+    ensureCreativeRoadmapSubscribed();
+    renderRoadmapTab();
+  } else if (state.activeTab === 'team') renderTeamSettingsTab();
+  if (opts.renderNotifs !== false) {
+    renderNotifSurfaces();
+  }
 }
 
 function renderAll() {
   renderAppShell();
-  renderActiveTab();
+  renderActiveTab({ renderNotifs: false });
 }
 
 function buildNavHistoryState() {

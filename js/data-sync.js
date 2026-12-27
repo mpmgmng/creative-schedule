@@ -15,15 +15,18 @@ import {
   updateDoc,
   where,
   writeBatch,
-} from './firebase-state.js?v=4';
+} from './firebase-state.js?v=5';
 import {
   getCreativeMembers,
+  canAccessCreativeWorkTabs,
   getEffectiveUser,
+  getRealStaffProfile,
+  isAdminRole,
   getTodayKstStr,
   shiftDateStr,
   showToast,
-} from './utils.js?v=4';
-import { maybeTrigger10AmCreativeBriefing, startCreativeNotifListener, stopCreativeNotifListener } from './notifications.js?v=4';
+} from './utils.js?v=5';
+import { maybeTrigger10AmCreativeBriefing, startCreativeNotifListener, stopCreativeNotifListener } from './notifications.js?v=5';
 
 let renderCallback = null;
 let renderFrame = 0;
@@ -131,6 +134,7 @@ export function startRealtimeListeners() {
     state.staffLoaded = true;
     if (!wasLoaded) {
       startCreativeNotifListener();
+      ensureCreativeRequestsSubscribed();
     }
     scheduleRender();
   });
@@ -163,26 +167,35 @@ export function startRealtimeListeners() {
     scheduleRender();
   });
 
-  // 5) 요청업무 리스트
-  const unsubRequests = onSnapshot(
+  state.unsubs = [unsubStaff, unsubConfig, unsubProjects, unsubMeta];
+
+  // 5) 5개월 슬라이딩 창 작업 목록 구독
+  subscribeCreativeTasksWindow(state.anchorDate || getTodayKstStr());
+}
+
+// [v5] 무료 서버 읽기 최적화: 요청업무는 크리에이티브·관리자 권한일 때만 구독
+export function ensureCreativeRequestsSubscribed() {
+  if (state.requestsUnsub || !state.authUser) return;
+  const real = getRealStaffProfile();
+  const eff = getEffectiveUser();
+  if (!isAdminRole(real?.role) && !canAccessCreativeWorkTabs(eff) && !canAccessCreativeWorkTabs(real)) return;
+  state.requestsUnsub = onSnapshot(
     query(collection(db, 'creative_requests'), orderBy('createdAtMs', 'desc')),
     (snap) => {
       state.requests = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
       scheduleRender();
     }
   );
+}
 
-  // 6) 연간/반기 로드맵
-  const unsubRoadmap = onSnapshot(doc(db, 'app_settings', 'creative_roadmap'), (snap) => {
+// [v5] 무료 서버 읽기 최적화: 연간 로드맵은 로드맵 탭 최초 진입 시 지연 구독
+export function ensureCreativeRoadmapSubscribed() {
+  if (state.roadmapUnsub || !state.authUser) return;
+  state.roadmapUnsub = onSnapshot(doc(db, 'app_settings', 'creative_roadmap'), (snap) => {
     const data = snap.exists() ? snap.data() : {};
     state.roadmapByYear = data.byYear && typeof data.byYear === 'object' ? data.byYear : {};
     scheduleRender();
   });
-
-  state.unsubs = [unsubStaff, unsubConfig, unsubProjects, unsubMeta, unsubRequests, unsubRoadmap];
-
-  // 7) 5개월 슬라이딩 창 작업 목록 구독
-  subscribeCreativeTasksWindow(state.anchorDate || getTodayKstStr());
 }
 
 export function stopRealtimeListeners() {
@@ -197,6 +210,14 @@ export function stopRealtimeListeners() {
   if (state.taskUnsub) {
     try { state.taskUnsub(); } catch (_) {}
     state.taskUnsub = null;
+  }
+  if (state.requestsUnsub) {
+    try { state.requestsUnsub(); } catch (_) {}
+    state.requestsUnsub = null;
+  }
+  if (state.roadmapUnsub) {
+    try { state.roadmapUnsub(); } catch (_) {}
+    state.roadmapUnsub = null;
   }
   state.subscribedRange = { start: '', end: '' };
   state.staffLoaded = false;
