@@ -2327,3 +2327,239 @@ a.app-sw-item:hover {
     padding-bottom: 6px;
   }
 }
+
+/* =========================================================
+   [공통 상단바 v69 / v3.9] 매니지먼트 ↔ 크리에이티브 100% 픽셀 동일 규격
+   ========================================================= */
+#appScreen > .topbar {
+  padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: nowrap;
+}
+#appScreen > .topbar > .topbar-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex-shrink: 0;
+}
+#appScreen > .topbar .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1;
+}
+#appScreen > .topbar .app-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+}
+#appScreen > .topbar .app-sw-item {
+  height: 24px;
+  padding: 0 10px;
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1;
+}
+#appScreen > .topbar > .top-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: nowrap;
+  margin-left: auto;
+  min-width: 0;
+}
+#appScreen > .topbar .top-right-cluster {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-left: auto;
+}
+#appScreen > .topbar .user-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0 13px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1;
+  box-sizing: border-box;
+}
+#appScreen > .topbar .user-chip.has-team { padding-left: 6px; }
+#appScreen > .topbar .user-chip.has-role { padding-right: 6px; }
+#appScreen > .topbar .user-chip .uc-team {
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+}
+#appScreen > .topbar .user-chip .uc-name {
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1;
+}
+#appScreen > .topbar .user-chip .uc-role-badge {
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+}
+#appScreen > .topbar .top-icon-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 34px;
+  padding: 2px;
+  border-radius: 999px;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+#appScreen > .topbar .top-icon-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 999px;
+}
+#appScreen > .topbar .top-icon-btn svg {
+  width: 16px;
+  height: 16px;
+}
+#appScreen > .topbar > .topbar-sys-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+#appScreen > .topbar > .topbar-sys-actions .btn-sm {
+  height: 34px;
+  min-height: 34px;
+  padding: 0 11px;
+  font-size: 12.5px;
+  font-weight: 700;
+  border-radius: 9px;
+  line-height: 1;
+  box-sizing: border-box;
+}
+
+/* 시점 전환 바: 두 앱 모두 2줄(1행 제목 + 2행 전체폭 칩 스트립) 통일 */
+#appScreen > .impersonate-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 8px 16px;
+  font-size: 12.5px;
+}
+#appScreen > .impersonate-bar .impersonate-chips {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  width: 100%;
+  max-width: 100%;
+}
+
+@media (max-width: 960px) {
+  #appScreen > .topbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    row-gap: 7px;
+    column-gap: 6px;
+    padding: calc(8px + env(safe-area-inset-top)) 12px 8px;
+  }
+  #appScreen > .topbar > .topbar-left {
+    grid-column: 1;
+    grid-row: 1;
+    gap: 6px;
+  }
+  #appScreen > .topbar .brand {
+    font-size: 15px;
+    gap: 6px;
+  }
+  #appScreen > .topbar .app-sw-item {
+    height: 22px;
+    padding: 0 8px;
+    font-size: 11px;
+  }
+  #appScreen > .topbar > .topbar-sys-actions {
+    grid-column: 2;
+    grid-row: 1;
+    gap: 4px;
+  }
+  #appScreen > .topbar > .topbar-sys-actions .btn-sm {
+    height: 26px;
+    min-height: 26px;
+    padding: 0 8px;
+    font-size: 11px;
+    border-radius: 7px;
+  }
+  #appScreen > .topbar > .top-actions {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: nowrap;
+    gap: 6px;
+    margin-left: 0;
+  }
+  #appScreen > .topbar .top-right-cluster {
+    margin-left: auto;
+    justify-content: flex-end;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+  #appScreen > .topbar .user-chip {
+    height: 30px;
+    min-height: 30px;
+    padding: 0 9px;
+    gap: 5px;
+    font-size: 11.5px;
+  }
+  #appScreen > .topbar .user-chip.has-team { padding-left: 4px; }
+  #appScreen > .topbar .user-chip.has-role { padding-right: 4px; }
+  #appScreen > .topbar .user-chip .uc-team,
+  #appScreen > .topbar .user-chip .uc-role-badge {
+    height: 20px;
+    padding: 0 6px;
+    font-size: 9.5px;
+  }
+  #appScreen > .topbar .user-chip .uc-name {
+    font-size: 11.5px;
+  }
+  #appScreen > .topbar .top-icon-group {
+    height: 30px;
+    padding: 1px;
+    gap: 1px;
+  }
+  #appScreen > .topbar .top-icon-btn {
+    width: 26px;
+    height: 26px;
+  }
+  #appScreen > .topbar .top-icon-btn svg {
+    width: 15px;
+    height: 15px;
+  }
+}

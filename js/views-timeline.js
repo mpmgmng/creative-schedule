@@ -1,5 +1,5 @@
 // MPMG MUSIC Creative Calendar v3 — js/views-timeline.js
-import { $, state } from './firebase-state.js?v=3.8';
+import { $, state } from './firebase-state.js?v=3.9';
 import {
   buildTimelineColumns,
   canAccessCreativeWorkTabs,
@@ -11,24 +11,25 @@ import {
   getCreativeMembers,
   getDdayDiff,
   getEffectiveUser,
+  getMainScrollEl,
   getNextTaskStatus,
   getStatusMeta,
   getTodayKstStr,
   getWeekDates,
   shiftDateStr,
   showToast,
-} from './utils.js?v=3.8';
-import { ensureCreativeTasksCoverDate, saveCreativeTask } from './data-sync.js?v=3.8';
+} from './utils.js?v=3.9';
+import { ensureCreativeTasksCoverDate, saveCreativeTask } from './data-sync.js?v=3.9';
 import {
   getCreativeLeadEmails,
   getEmailByStaffName,
   sendCreativeInAppNotif,
-} from './notifications.js?v=3.8';
+} from './notifications.js?v=3.9';
 import {
   openProjectModal,
   openQuickDayModal,
   openTaskModal,
-} from './modals.js?v=3.8';
+} from './modals.js?v=3.9';
 
 let hoverTimer = 0;
 
@@ -1234,4 +1235,74 @@ export function bindTimelineEvents(switchTabFn) {
     });
     showToast(`${proj.assignee} · ${formatShortDate(nextDate)}로 이동했습니다.`);
   });
+
+  // [v3.9] PC 프로젝트 캘린더 마우스 드래그 가로/세로 패닝(Grab & Pan) + Shift+휠 가로 스크롤
+  const panWrap = $('desktopTimelineWrap');
+  if (panWrap) {
+    let panActive = false;
+    let panMoved = false;
+    let startX = 0;
+    let startY = 0;
+    let startLeft = 0;
+    let startTop = 0;
+    let suppressClickUntil = 0;
+
+    panWrap.addEventListener('mousedown', (e) => {
+      if (e.button !== 0 || window.innerWidth <= 960) return;
+      if (state.inlineCellKey || state.inlineTaskId) return;
+      if (e.target.closest('button, input, textarea, select, a, [draggable="true"], .ct-inline-input-wrap')) return;
+      panActive = true;
+      panMoved = false;
+      startX = e.clientX;
+      startY = e.clientY;
+      startLeft = panWrap.scrollLeft;
+      const mainEl = getMainScrollEl();
+      startTop = mainEl ? mainEl.scrollTop : 0;
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!panActive) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      if (!panMoved && Math.hypot(dx, dy) > 5) {
+        panMoved = true;
+        panWrap.classList.add('is-panning');
+        document.body.classList.add('is-grab-panning');
+        hideHoverCard();
+      }
+      if (panMoved) {
+        panWrap.scrollLeft = startLeft - dx;
+        const mainEl = getMainScrollEl();
+        if (mainEl) mainEl.scrollTop = startTop - dy;
+      }
+    });
+
+    const endPan = () => {
+      if (!panActive) return;
+      const didMove = panMoved;
+      panActive = false;
+      panMoved = false;
+      panWrap.classList.remove('is-panning');
+      document.body.classList.remove('is-grab-panning');
+      if (didMove) {
+        suppressClickUntil = Date.now() + 120;
+      }
+    };
+    window.addEventListener('mouseup', endPan);
+    window.addEventListener('blur', endPan);
+
+    panWrap.addEventListener('click', (e) => {
+      if (Date.now() < suppressClickUntil) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }, true);
+
+    panWrap.addEventListener('wheel', (e) => {
+      if (e.shiftKey && Math.abs(e.deltaY) > 0 && panWrap.scrollWidth > panWrap.clientWidth) {
+        panWrap.scrollLeft += e.deltaY;
+        e.preventDefault();
+      }
+    }, { passive: false });
+  }
 }

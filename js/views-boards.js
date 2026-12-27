@@ -1,5 +1,5 @@
 // MPMG MUSIC Creative Calendar v1 — js/views-boards.js
-import { $, ROLE_LABELS, TEAM_META, state } from './firebase-state.js?v=3.8';
+import { $, ROLE_LABELS, TEAM_META, state } from './firebase-state.js?v=3.9';
 import {
   canConfirmCreativeTask,
   canEditCreativeBoard,
@@ -21,7 +21,7 @@ import {
   getWeekDates,
   isAdminRole,
   showToast,
-} from './utils.js?v=3.8';
+} from './utils.js?v=3.9';
 import {
   ensureRoadmapYearInitialized,
   saveCreativeConfigPatch,
@@ -34,13 +34,13 @@ import {
   importRealDesignSheetData,
   parseCreativeSheetTsv,
   runLiveCreativeSheetSync,
-} from './data-sync.js?v=3.8';
+} from './data-sync.js?v=3.9';
 import {
   getCreativeBriefingData,
   getCreativeLeadEmails,
   getEmailByStaffName,
   sendCreativeInAppNotif,
-} from './notifications.js?v=3.8';
+} from './notifications.js?v=3.9';
 import {
   closeModal,
   openModal,
@@ -48,7 +48,7 @@ import {
   openRequestModal,
   openTaskModal,
   showAppConfirm,
-} from './modals.js?v=3.8';
+} from './modals.js?v=3.9';
 
 // =========================================================
 // 탭 2: 내 작업 · 마감 관리
@@ -877,4 +877,57 @@ export function bindBoardsEvents(switchTabFn) {
       if (btn) btn.disabled = false;
     }
   });
+
+  // [v3.9] 연간 로드맵 마우스 드래그 가로 패닝 + Shift+휠 가로 스크롤
+  const rmWrap = $('roadmapWrap');
+  if (rmWrap) {
+    let rmPan = false;
+    let rmMoved = false;
+    let rmStartX = 0;
+    let rmStartLeft = 0;
+    let rmSuppressUntil = 0;
+    rmWrap.addEventListener('mousedown', (e) => {
+      if (e.button !== 0 || window.innerWidth <= 960) return;
+      if (e.target.closest('button, input, textarea, select, a')) return;
+      rmPan = true;
+      rmMoved = false;
+      rmStartX = e.clientX;
+      rmStartLeft = rmWrap.scrollLeft;
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!rmPan) return;
+      const dx = e.clientX - rmStartX;
+      if (!rmMoved && Math.abs(dx) > 5) {
+        rmMoved = true;
+        rmWrap.classList.add('is-panning');
+        document.body.classList.add('is-grab-panning');
+      }
+      if (rmMoved) {
+        rmWrap.scrollLeft = rmStartLeft - dx;
+      }
+    });
+    const endRmPan = () => {
+      if (!rmPan) return;
+      const didMove = rmMoved;
+      rmPan = false;
+      rmMoved = false;
+      rmWrap.classList.remove('is-panning');
+      document.body.classList.remove('is-grab-panning');
+      if (didMove) rmSuppressUntil = Date.now() + 120;
+    };
+    window.addEventListener('mouseup', endRmPan);
+    window.addEventListener('blur', endRmPan);
+    rmWrap.addEventListener('click', (e) => {
+      if (Date.now() < rmSuppressUntil) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }, true);
+    rmWrap.addEventListener('wheel', (e) => {
+      if (e.shiftKey && Math.abs(e.deltaY) > 0 && rmWrap.scrollWidth > rmWrap.clientWidth) {
+        rmWrap.scrollLeft += e.deltaY;
+        e.preventDefault();
+      }
+    }, { passive: false });
+  }
 }

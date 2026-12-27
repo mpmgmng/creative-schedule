@@ -15,7 +15,7 @@ import {
   signOut,
   state,
   updatePassword,
-} from './firebase-state.js?v=3.8';
+} from './firebase-state.js?v=3.9';
 import {
   applyThemeMode,
   canAccessCreativeWorkTabs,
@@ -35,14 +35,14 @@ import {
   scrollMainToTop,
   shiftDateStr,
   showToast,
-} from './utils.js?v=3.8';
+} from './utils.js?v=3.9';
 import {
   checkForAppUpdate,
   ensureCreativeTasksCoverDate,
   setRenderCallback,
   startRealtimeListeners,
   stopRealtimeListeners,
-} from './data-sync.js?v=3.8';
+} from './data-sync.js?v=3.9';
 import {
   initNotifications,
   renderNotifSurfaces,
@@ -50,15 +50,15 @@ import {
   startCreativeNotifListener,
   updateNotifBadgeUI,
   updateReleaseBadgeUI,
-} from './notifications.js?v=3.8';
-import { bindTimelineEvents, hideHoverCard, renderTimelineTab } from './views-timeline.js?v=3.8';
+} from './notifications.js?v=3.9';
+import { bindTimelineEvents, hideHoverCard, renderTimelineTab } from './views-timeline.js?v=3.9';
 import {
   bindBoardsEvents,
   renderMyTasksTab,
   renderRequestsTab,
   renderRoadmapTab,
   renderTeamSettingsTab,
-} from './views-boards.js?v=3.8';
+} from './views-boards.js?v=3.9';
 import {
   bindModalEvents,
   closeModal,
@@ -68,7 +68,7 @@ import {
   openRequestModal,
   openTaskModal,
   showAppConfirm,
-} from './modals.js?v=3.8';
+} from './modals.js?v=3.9';
 
 // =========================================================
 // 앱 셸 & 탭 렌더링

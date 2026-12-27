@@ -9,8 +9,10 @@ import {
   onSnapshot,
   setDoc,
   state,
-} from './firebase-state.js?v=3.8';
+} from './firebase-state.js?v=3.9';
 import {
+  canAccessCreativeWorkTabs,
+  canConfirmCreativeTask,
   esc,
   formatShortDate,
   formatShortTimestamp,
@@ -25,8 +27,8 @@ import {
   safeDocId,
   shiftDateStr,
   showToast,
-} from './utils.js?v=3.8';
-import { closeModal, openModal, openTaskModal, showAppConfirm } from './modals.js?v=3.8';
+} from './utils.js?v=3.9';
+import { closeModal, openModal, openTaskModal, showAppConfirm } from './modals.js?v=3.9';
 
 const NOTIF_DOCK_COLLAPSED_KEY = 'mpmg_creative_notif_dock_collapsed_v1';
 const DAILY_BRIEFING_KEY_PREFIX = 'mpmg_creative_10am_briefing_v1_';
@@ -579,11 +581,13 @@ function renderBriefingInto(cardEl, { isDock = true } = {}) {
   const showList = isDock || mobileBriefingOpen;
   const items = scope === 'week' ? data.weekDeadlines : data.todayTasks;
 
+  const canConfirm = canConfirmCreativeTask(user);
+  const canWork = canAccessCreativeWorkTabs(user);
   const statusLinks = [];
-  if (data.confirmCount > 0) {
+  if (canConfirm && data.confirmCount > 0) {
     statusLinks.push(`<button type="button" class="briefing-admin-link is-warn" data-notif-jump="confirm"><span class="briefing-admin-dot"></span>컨펌 ${data.confirmCount} ›</button>`);
   }
-  if (data.overdueCount > 0) {
+  if (canWork && data.overdueCount > 0) {
     statusLinks.push(`<button type="button" class="briefing-admin-link is-danger" data-notif-jump="mytasks"><span class="briefing-admin-dot"></span>지연 ${data.overdueCount} ›</button>`);
   }
   const linksHtml = statusLinks.length > 0 ? `<div class="briefing-admin-links">${statusLinks.join('')}</div>` : '';
@@ -672,8 +676,16 @@ function renderNotifSurface(target) {
   markAllBtn?.classList.toggle('hidden', isImp || unread.length === 0);
   clearBtn?.classList.toggle('hidden', isImp || !items.some((n) => n.read));
 
+  const effUser = getEffectiveUser();
+  const canConfirmUser = canConfirmCreativeTask(effUser);
+  const canWorkUser = canAccessCreativeWorkTabs(effUser);
   const counts = { all: items.length, unread: unread.length, deadline: deadline.length, collab: collab.length };
-  const labels = { all: '전체', unread: '미확인', deadline: '마감·컨펌', collab: '요청·댓글' };
+  const labels = {
+    all: '전체',
+    unread: '미확인',
+    deadline: canConfirmUser ? '마감·컨펌' : canWorkUser ? '작업·마감' : '일정·마감',
+    collab: '요청·댓글',
+  };
   filterEl?.querySelectorAll('[data-notif-filter]').forEach((btn) => {
     const k = btn.dataset.notifFilter;
     btn.classList.toggle('active', k === notifFilterMode);
@@ -796,10 +808,11 @@ function bindContainer(el) {
     if (jBtn) {
       const act = jBtn.dataset.notifJump;
       if (!$('notifModal')?.classList.contains('hidden')) closeModal('notifModal');
-      if (act === 'confirm') {
+      const curUser = getEffectiveUser();
+      if (act === 'confirm' && canConfirmCreativeTask(curUser)) {
         state.confirmOnly = true;
         if (jumpTabCallback) jumpTabCallback('timeline');
-      } else if (act === 'mytasks' && jumpTabCallback) {
+      } else if (act === 'mytasks' && canAccessCreativeWorkTabs(curUser) && jumpTabCallback) {
         jumpTabCallback('mytasks');
       }
       return;

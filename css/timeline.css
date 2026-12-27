@@ -1509,3 +1509,24 @@
 .my-task-group-block.is-confirm-block .my-task-group-title {
   color: #b45309;
 }
+
+/* =========================================================
+   [v3.9] 프로젝트 캘린더 · 로드맵 마우스 드래그 패닝(Grab & Pan) 커서
+   ========================================================= */
+@media (hover: hover) and (pointer: fine) {
+  .ct-scroll-wrap,
+  .roadmap-scroll-wrap {
+    cursor: grab;
+  }
+  .ct-scroll-wrap.is-panning,
+  .ct-scroll-wrap.is-panning *,
+  .roadmap-scroll-wrap.is-panning,
+  .roadmap-scroll-wrap.is-panning * {
+    cursor: grabbing !important;
+    user-select: none !important;
+  }
+}
+body.is-grab-panning {
+  user-select: none !important;
+  cursor: grabbing !important;
+}
