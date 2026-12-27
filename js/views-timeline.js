@@ -1,5 +1,5 @@
 // MPMG MUSIC Creative Calendar v3 — js/views-timeline.js
-import { $, state } from './firebase-state.js?v=7';
+import { $, state } from './firebase-state.js?v=8';
 import {
   buildTimelineColumns,
   canAccessCreativeWorkTabs,
@@ -18,18 +18,18 @@ import {
   getWeekDates,
   shiftDateStr,
   showToast,
-} from './utils.js?v=7';
-import { ensureCreativeTasksCoverDate, importRealDesignSheetData, saveCreativeTask } from './data-sync.js?v=7';
+} from './utils.js?v=8';
+import { ensureCreativeTasksCoverDate, importRealDesignSheetData, saveCreativeTask } from './data-sync.js?v=8';
 import {
   getCreativeLeadEmails,
   getEmailByStaffName,
   sendCreativeInAppNotif,
-} from './notifications.js?v=7';
+} from './notifications.js?v=8';
 import {
   openProjectModal,
   openQuickDayModal,
   openTaskModal,
-} from './modals.js?v=7';
+} from './modals.js?v=8';
 
 let hoverTimer = 0;
 
@@ -219,11 +219,25 @@ function renderCompactCellHtml(cellTasks, cellKey, canEdit, isMonthRange) {
   `;
 }
 
+function isMemberRowExpanded(secKey, memberName, user, hasActiveFilter) {
+  if (hasActiveFilter) return true;
+  const key = `${secKey}__${memberName}`;
+  const overrides = state.memberExpandOverrides || {};
+  if (Object.prototype.hasOwnProperty.call(overrides, key)) {
+    return Boolean(overrides[key]);
+  }
+  return Boolean(user?.name && memberName === user.name);
+}
+
 export function renderTimelineTab() {
   const user = getEffectiveUser();
   if (!user) return;
   hideHoverCard();
   updatePartRailCounts();
+
+  const prevScrollWrap = $('desktopTimelineWrap');
+  const savedScrollLeft = prevScrollWrap ? prevScrollWrap.scrollLeft : 0;
+  const savedScrollTop = prevScrollWrap ? prevScrollWrap.scrollTop : 0;
 
   const isCompact = state.viewDensity !== 'detail';
   const { cols, startDate, endDate } = buildTimelineColumns(state.anchorDate, state.rangeMode);
@@ -288,9 +302,10 @@ export function renderTimelineTab() {
   const teamEventCells = cols.map((c) => {
     if (c.type === 'note') return `<th class="ct-col-note"></th>`;
     const ev = state.teamEvents?.[c.date] || '';
+    const evOneLine = ev ? formatHoverOneLine(ev.replace(/^[\s*•·-]+/, '')) : '';
     const inner = isCompact
-      ? (ev ? `<span class="ct-compact-team-dot">●</span>` : `<span class="ct-team-event-empty">+</span>`)
-      : (ev ? `<div class="ct-team-event-text">${esc(ev)}</div>` : `<div class="ct-team-event-empty">+ 팀일정</div>`);
+      ? (ev ? `<span class="ct-compact-team-dot" title="${esc(evOneLine)}">●</span>` : `<span class="ct-team-event-empty">+</span>`)
+      : (ev ? `<div class="ct-team-event-text" title="${esc(evOneLine)}">${esc(evOneLine)}</div>` : `<div class="ct-team-event-empty">+ 팀일정</div>`);
     return `
       <th class="ct-col-day ${c.isWeekend ? 'is-weekend' : ''} ${c.date === today ? 'is-today' : ''} ${canEdit ? 'ct-team-event-cell' : ''}"
           ${canEdit ? `data-edit-team-event="${esc(c.date)}"` : ''}
@@ -316,6 +331,9 @@ export function renderTimelineTab() {
   }).join('');
 
   const bodyRows = [];
+  const renderedMemberKeys = [];
+  let expandedMemberCount = 0;
+
   if (displayMembers.length === 0 && projects.length === 0) {
     bodyRows.push(`
       <tr>
@@ -342,6 +360,15 @@ export function renderTimelineTab() {
         ];
 
     const hasActiveFilter = Boolean(state.searchQuery || state.confirmOnly || state.deadlineOnly || state.myOnly);
+
+    // 담당자별 · 일자별 작업 맵 (접힌 행 히트맵 도트 & 호버 프리뷰용)
+    const memberDayTasksMap = new Map();
+    for (const t of tasks) {
+      const pPart = t.part || 'design';
+      const mk = `${pPart}__${t.assignee}__${t.date}`;
+      if (!memberDayTasksMap.has(mk)) memberDayTasksMap.set(mk, []);
+      memberDayTasksMap.get(mk).push(t);
+    }
 
     for (const sec of partSections) {
       const secProjects = projects.filter((p) => (p.part || 'design') === sec.key);
@@ -384,42 +411,89 @@ export function renderTimelineTab() {
 
       for (const member of visibleMembers) {
         const mProjects = secProjects.filter((p) => p.assignee === member.name);
+        const memberKey = `${sec.key}__${member.name}`;
+        const isExpanded = isMemberRowExpanded(sec.key, member.name, user, hasActiveFilter);
+        const isMeRow = Boolean(user?.name && member.name === user.name);
+        renderedMemberKeys.push(memberKey);
+        if (isExpanded) expandedMemberCount++;
+
+        const mProjIdSet = new Set(mProjects.map((p) => p.id));
+        const mOpenTasks = tasks.filter((t) => mProjIdSet.has(t.projectId) && t.status !== 'done');
+        const mConfirmCnt = mOpenTasks.filter((t) => t.status === 'confirm' || t.status === 'revision').length;
+        const mUrgentCnt = mOpenTasks.filter((t) => {
+          const ref = t.dueDate || (t.isDeadline ? t.date : '');
+          const d = getDdayDiff(ref);
+          return d !== null && d <= 3;
+        }).length;
+
         const partBadge = sec.key === 'video'
           ? '<span class="badge badge-video">영상</span>'
           : '<span class="badge badge-design">디자인</span>';
 
-        const leaveCells = cols.map((c) => {
+        const summaryBadgesHtml = [
+          `<span class="ct-member-stat-pill">${mProjects.length}건</span>`,
+          mConfirmCnt > 0 ? `<span class="ct-member-stat-pill is-warn">컨펌 ${mConfirmCnt}</span>` : '',
+          mUrgentCnt > 0 ? `<span class="ct-member-stat-pill is-danger">마감 ${mUrgentCnt}</span>` : '',
+        ].filter(Boolean).join('');
+
+        const memberDateCells = cols.map((c) => {
           if (c.type === 'note') return `<td class="ct-col-note"></td>`;
           const lvKey = `${member.name}__${c.date}`;
           const lv = state.leaves?.[lvKey] || '';
           const lvDisp = isCompact && lv ? lv.slice(0, 2) : lv;
+          const dayItems = !isExpanded ? (memberDayTasksMap.get(`${sec.key}__${member.name}__${c.date}`) || []) : [];
+
+          if (!isExpanded && dayItems.length > 0) {
+            const hasDead = dayItems.some((t) => t.isDeadline && t.status !== 'done');
+            const dotsHtml = dayItems.slice(0, 3).map((t) => {
+              const st = getStatusMeta(t.status);
+              return `<span class="ct-heat-dot ${st.cls}"></span>`;
+            }).join('');
+            const moreHtml = dayItems.length > 3 ? `<span class="ct-heat-more">+${dayItems.length - 3}</span>` : '';
+            const lvMini = lv ? `<span class="ct-leave-badge is-mini" ${canEdit ? `data-edit-leave="${esc(lvKey)}"` : ''} title="${esc(lv)}">${esc(lvDisp)}</span>` : '';
+            return `
+              <td class="ct-leave-cell is-collapsed-heat ${c.isWeekend ? 'is-weekend' : ''} ${c.date === today ? 'is-today' : ''}"
+                  data-hover-member-day="${esc(`${sec.key}__${member.name}__${c.date}`)}"
+                  data-expand-member-key="${esc(memberKey)}">
+                <div class="ct-heat-wrap">
+                  ${lvMini}
+                  <span class="ct-heat-pill ${hasDead ? 'is-deadline' : ''}">${hasDead ? '<span class="ct-heat-star">★</span>' : ''}${dotsHtml}${moreHtml}</span>
+                </div>
+              </td>
+            `;
+          }
+
           return `
-            <td class="ct-leave-cell" ${canEdit ? `data-edit-leave="${esc(lvKey)}"` : ''} ${lv ? `title="${esc(lv)}"` : ''}>
+            <td class="ct-leave-cell ${c.isWeekend ? 'is-weekend' : ''} ${c.date === today ? 'is-today' : ''}" ${canEdit ? `data-edit-leave="${esc(lvKey)}"` : ''} ${lv ? `title="${esc(lv)}"` : ''}>
               ${lv ? `<span class="ct-leave-badge">${esc(lvDisp)}</span>` : (canEdit ? '<span class="ct-leave-hint">휴</span>' : '')}
             </td>
           `;
         }).join('');
 
         bodyRows.push(`
-          <tr class="ct-member-row ${sec.cls}">
-            <td colspan="2" class="ct-member-head-cell">
+          <tr class="ct-member-row ${sec.cls} ${isExpanded ? 'is-expanded' : 'is-collapsed'} ${isMeRow ? 'is-me-row' : ''}">
+            <td colspan="2" class="ct-member-head-cell" data-toggle-member-row="${esc(memberKey)}" title="${isExpanded ? '클릭하여 프로젝트 접기' : '클릭하여 진행 중 프로젝트 펼치기'}">
               <div class="ct-member-head-inner">
                 <span class="ct-member-name-wrap">
-                  <span>${esc(member.name)}</span>
+                  <span class="ct-member-chevron" aria-hidden="true">${isExpanded ? '▾' : '▸'}</span>
+                  <span class="ct-member-name">${esc(member.name)}</span>
                   ${partBadge}
+                  ${summaryBadgesHtml}
                 </span>
-                ${canEdit ? `<button type="button" class="ct-add-proj-mini" data-add-proj-for="${esc(member.name)}" data-add-proj-part="${sec.key}">+ 프로젝트</button>` : ''}
+                ${canEdit ? `<button type="button" class="ct-add-proj-mini" data-add-proj-for="${esc(member.name)}" data-add-proj-part="${sec.key}">+ 추가</button>` : ''}
               </div>
             </td>
-            ${leaveCells}
+            ${memberDateCells}
           </tr>
         `);
+
+        if (!isExpanded) continue;
 
         if (mProjects.length === 0) {
           bodyRows.push(`
             <tr>
               <td colspan="2" class="ct-col-cat" style="color:var(--muted);font-size:11px;padding:8px;">프로젝트 없음</td>
-              <td colspan="${cols.length}" style="color:var(--muted);font-size:11px;padding:8px;">${canEdit ? '좌측 + 프로젝트로 행을 추가하세요.' : ''}</td>
+              <td colspan="${cols.length}" style="color:var(--muted);font-size:11px;padding:8px;">${canEdit ? '좌측 + 추가 버튼으로 프로젝트 행을 추가하세요.' : ''}</td>
             </tr>
           `);
           continue;
@@ -441,9 +515,12 @@ export function renderTimelineTab() {
           const dayTds = cols.map((c) => {
             if (c.type === 'note') {
               const noteVal = proj.weeklyNotes?.[c.weekKey] || '';
+              const noteLines = noteVal
+                ? String(noteVal).split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
+                : [];
               const inner = isCompact
-                ? (noteVal ? `<span class="ct-compact-note-pin">비</span>` : (canEdit ? '<span class="ct-note-placeholder">+</span>' : ''))
-                : (noteVal ? esc(noteVal) : (canEdit ? '<span class="ct-note-placeholder">+ 주간 비고</span>' : ''));
+                ? (noteVal ? `<span class="ct-compact-note-pin">비${noteLines.length > 1 ? `<sup>${noteLines.length}</sup>` : ''}</span>` : (canEdit ? '<span class="ct-note-placeholder">+</span>' : ''))
+                : (noteVal ? formatNoteChecklistHtml(noteVal) : (canEdit ? '<span class="ct-note-placeholder">+ 주간 비고</span>' : ''));
               return `
                 <td class="ct-col-note ct-note-cell"
                     ${canEdit ? `data-edit-week-note="${esc(proj.id)}__${esc(c.weekKey)}"` : ''}
@@ -496,7 +573,7 @@ export function renderTimelineTab() {
               </td>
               <td class="ct-col-proj ${hasBottleneck ? 'has-bottleneck' : ''}" data-hover-proj="${esc(proj.id)}">
                 <div class="ct-proj-cell-inner" ${canEdit ? `data-edit-project="${esc(proj.id)}"` : ''}>
-                  <span class="ct-proj-title">${esc(proj.title)}</span>
+                  <span class="ct-proj-title" title="${esc(proj.title)}">${esc(proj.title)}</span>
                   <div class="ct-proj-meta-row">
                     ${stageBadgeHtml}
                     ${ddayBadge}
@@ -513,7 +590,20 @@ export function renderTimelineTab() {
     }
   }
 
-  $('desktopTimelineWrap').innerHTML = `
+  // 상단 '모두 펼치기 / 모두 접기' 버튼 상태 동기화
+  const toggleAllBtn = $('btnToggleAllMembers');
+  if (toggleAllBtn) {
+    const hasRows = renderedMemberKeys.length > 0;
+    toggleAllBtn.classList.toggle('hidden', !hasRows);
+    const allOpen = hasRows && expandedMemberCount === renderedMemberKeys.length;
+    toggleAllBtn.dataset.nextExpandAll = allOpen ? '0' : '1';
+    toggleAllBtn.dataset.visibleMemberKeys = renderedMemberKeys.join('|');
+    toggleAllBtn.textContent = allOpen ? '모두 접기 ▴' : '모두 펼치기 ▾';
+    toggleAllBtn.classList.toggle('active', allOpen);
+  }
+
+  const wrapEl = $('desktopTimelineWrap');
+  wrapEl.innerHTML = `
     <table class="ct-table ${isCompact ? 'is-compact' : ''} is-range-${state.rangeMode}">
       <thead>
         <tr class="ct-head-team">
@@ -521,9 +611,8 @@ export function renderTimelineTab() {
           ${teamEventCells}
         </tr>
         <tr class="ct-head-dates">
-          <th colspan="2" class="ct-col-cat">
-            <div class="ct-notice-box" ${canEdit ? 'data-edit-notice="1"' : ''} title="공지사항 편집">${esc(state.creativeConfig?.notice || '*공지사항*')}</div>
-          </th>
+          <th class="ct-col-cat ct-corner-hdr">구분</th>
+          <th class="ct-col-proj ct-corner-hdr">프로젝트</th>
           ${dateCells}
         </tr>
       </thead>
@@ -532,6 +621,9 @@ export function renderTimelineTab() {
       </tbody>
     </table>
   `;
+
+  if (savedScrollLeft > 0) wrapEl.scrollLeft = savedScrollLeft;
+  if (savedScrollTop > 0) wrapEl.scrollTop = savedScrollTop;
 
   if (state.inlineCellKey) {
     const ta = document.querySelector(`[data-inline-add-input="${CSS.escape(state.inlineCellKey)}"]`);
@@ -928,6 +1020,40 @@ function showProjectHoverCard(el, projId) {
   positionHoverCard(el);
 }
 
+function showMemberDayHoverCard(el, rawKey) {
+  const card = $('ctHoverCard');
+  if (!card || window.innerWidth <= 960 || !rawKey) return;
+  const [partKey, memberName, dateStr] = rawKey.split('__');
+  const dayTasks = state.tasks.filter(
+    (t) => (t.part || 'design') === partKey && t.assignee === memberName && t.date === dateStr
+  );
+  if (dayTasks.length === 0) return;
+
+  card.style.setProperty('--hover-accent', partKey === 'video' ? '#2563eb' : '#db2777');
+  const rowsHtml = dayTasks.map((t) => {
+    const st = getStatusMeta(t.status);
+    const cat = t.category ? `[${t.category}] ` : '';
+    return `
+      <div class="ct-hc-row">
+        <span class="ct-status-pill ${st.cls}">${esc(st.label)}</span>
+        <span class="ct-hc-row-text">${t.isDeadline ? '<strong style="color:var(--danger);">★ </strong>' : ''}${esc(cat + formatHoverOneLine(t.text))}</span>
+      </div>
+    `;
+  }).join('');
+
+  card.innerHTML = `
+    <div class="ct-hc-head">
+      <div class="ct-hc-head-main">
+        <div class="ct-hc-proj">${esc(memberName)} · ${partKey === 'video' ? '영상' : '디자인'}</div>
+        <div class="ct-hc-sub">당일 작업 ${dayTasks.length}건 · 클릭하여 프로젝트 펼치기</div>
+      </div>
+      <span class="ct-hc-date-pill">${esc(formatShortDate(dateStr))}</span>
+    </div>
+    <div class="ct-hc-list">${rowsHtml}</div>
+  `;
+  positionHoverCard(el);
+}
+
 function showSimpleHoverCard(el, title, badgeText, bodyText, isNote = false) {
   const card = $('ctHoverCard');
   if (!card || window.innerWidth <= 960 || !bodyText) return;
@@ -982,11 +1108,13 @@ export function bindTimelineEvents(switchTabFn) {
     const projEl = e.target.closest('[data-hover-proj]');
     const noteEl = e.target.closest('[data-hover-note]');
     const teamEl = e.target.closest('[data-hover-team]');
+    const memDayEl = e.target.closest('[data-hover-member-day]');
 
-    if (!cell && !projEl && !noteEl && !teamEl) return;
+    if (!cell && !projEl && !noteEl && !teamEl && !memDayEl) return;
     clearTimeout(hoverTimer);
     hoverTimer = setTimeout(() => {
       if (cell) showCellHoverCard(cell, cell.dataset.hoverCell);
+      else if (memDayEl) showMemberDayHoverCard(memDayEl, memDayEl.dataset.hoverMemberDay);
       else if (projEl) showProjectHoverCard(projEl, projEl.dataset.hoverProj);
       else if (noteEl) {
         const [pid, wk] = noteEl.dataset.hoverNote.split('__');
@@ -1001,7 +1129,7 @@ export function bindTimelineEvents(switchTabFn) {
 
   root.addEventListener('pointerout', (e) => {
     const related = e.relatedTarget;
-    if (related && related.closest && related.closest('[data-hover-cell], [data-hover-proj], [data-hover-note], [data-hover-team]')) {
+    if (related && related.closest && related.closest('[data-hover-cell], [data-hover-member-day], [data-hover-proj], [data-hover-note], [data-hover-team]')) {
       return;
     }
     hideHoverCard();
@@ -1164,8 +1292,61 @@ export function bindTimelineEvents(switchTabFn) {
       return;
     }
 
+    const toggleAllBtn = t.closest('#btnToggleAllMembers');
+    if (toggleAllBtn) {
+      const expand = toggleAllBtn.dataset.nextExpandAll === '1';
+      const keys = String(toggleAllBtn.dataset.visibleMemberKeys || '').split('|').filter(Boolean);
+      if (!state.memberExpandOverrides || typeof state.memberExpandOverrides !== 'object') {
+        state.memberExpandOverrides = {};
+      }
+      for (const k of keys) state.memberExpandOverrides[k] = expand;
+      renderTimelineTab();
+      return;
+    }
+
     const addProjBtn = t.closest('[data-add-proj-for]');
-    if (addProjBtn && canEdit) { openProjectModal('', addProjBtn.dataset.addProjFor, addProjBtn.dataset.addProjPart || ''); return; }
+    if (addProjBtn && canEdit) {
+      e.stopPropagation();
+      openProjectModal('', addProjBtn.dataset.addProjFor, addProjBtn.dataset.addProjPart || '');
+      return;
+    }
+
+    const toggleMemCell = t.closest('[data-toggle-member-row]');
+    if (toggleMemCell) {
+      const key = toggleMemCell.dataset.toggleMemberRow;
+      if (key) {
+        if (!state.memberExpandOverrides || typeof state.memberExpandOverrides !== 'object') {
+          state.memberExpandOverrides = {};
+        }
+        const rowEl = toggleMemCell.closest('.ct-member-row');
+        const currentlyExpanded = Boolean(rowEl?.classList.contains('is-expanded'));
+        state.memberExpandOverrides[key] = !currentlyExpanded;
+        renderTimelineTab();
+      }
+      return;
+    }
+
+    const lvCellDirect = t.closest('[data-edit-leave]');
+    if (lvCellDirect && canEdit && t.closest('.ct-leave-badge.is-mini')) {
+      e.stopPropagation();
+      const lk = lvCellDirect.dataset.editLeave;
+      const [nm, ds] = lk.split('__');
+      openQuickDayModal('leave', lk, `${nm} · ${formatShortDate(ds)} 휴무`, state.leaves?.[lk] || '');
+      return;
+    }
+
+    const expandHeatCell = t.closest('[data-expand-member-key]');
+    if (expandHeatCell) {
+      const key = expandHeatCell.dataset.expandMemberKey;
+      if (key) {
+        if (!state.memberExpandOverrides || typeof state.memberExpandOverrides !== 'object') {
+          state.memberExpandOverrides = {};
+        }
+        state.memberExpandOverrides[key] = true;
+        renderTimelineTab();
+      }
+      return;
+    }
     const editProjBtn = t.closest('[data-edit-project]');
     if (editProjBtn && canEdit) { openProjectModal(editProjBtn.dataset.editProject); return; }
 
@@ -1190,9 +1371,7 @@ export function bindTimelineEvents(switchTabFn) {
       openQuickDayModal('weekNote', key, `${proj?.title || ''} · 주간 비고`, proj?.weeklyNotes?.[wk] || '');
       return;
     }
-    if (t.closest('[data-edit-notice]') && canEdit) {
-      openQuickDayModal('notice', 'notice', '상단 공지사항 수정', state.creativeConfig?.notice || '');
-    }
+
   });
 
   root.addEventListener('dblclick', (e) => {
@@ -1276,8 +1455,9 @@ export function bindTimelineEvents(switchTabFn) {
       startX = e.clientX;
       startY = e.clientY;
       startLeft = panWrap.scrollLeft;
+      const canPanWrapY = panWrap.scrollHeight > panWrap.clientHeight + 4;
       const mainEl = getMainScrollEl();
-      startTop = mainEl ? mainEl.scrollTop : 0;
+      startTop = canPanWrapY ? panWrap.scrollTop : (mainEl ? mainEl.scrollTop : 0);
     });
 
     window.addEventListener('mousemove', (e) => {
@@ -1292,8 +1472,12 @@ export function bindTimelineEvents(switchTabFn) {
       }
       if (panMoved) {
         panWrap.scrollLeft = startLeft - dx;
-        const mainEl = getMainScrollEl();
-        if (mainEl) mainEl.scrollTop = startTop - dy;
+        if (panWrap.scrollHeight > panWrap.clientHeight + 4) {
+          panWrap.scrollTop = startTop - dy;
+        } else {
+          const mainEl = getMainScrollEl();
+          if (mainEl) mainEl.scrollTop = startTop - dy;
+        }
       }
     });
 
@@ -1318,6 +1502,7 @@ export function bindTimelineEvents(switchTabFn) {
       }
     }, true);
 
+    panWrap.addEventListener('scroll', hideHoverCard, { passive: true });
     panWrap.addEventListener('wheel', (e) => {
       if (e.shiftKey && Math.abs(e.deltaY) > 0 && panWrap.scrollWidth > panWrap.clientWidth) {
         panWrap.scrollLeft += e.deltaY;

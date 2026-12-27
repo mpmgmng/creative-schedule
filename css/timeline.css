@@ -1557,3 +1557,266 @@ body.is-grab-panning {
     letter-spacing: -0.03em;
   }
 }
+
+/* =========================================================
+   [v8] 팀일정 높이 통일 · 날짜 헤더 슬림화 & 엑셀 틀 고정 · 담당자 아코디언 · 한눈에/상세 최적화
+   ========================================================= */
+/* 1. PC 전용 모두 펼치기/접기 칩 */
+.pc-accordion-chip {
+  flex-shrink: 0;
+}
+@media (max-width: 960px) {
+  .pc-accordion-chip {
+    display: none !important;
+  }
+}
+
+/* 2. PC 타임라인 내부 스크롤 + 상단 2행(팀일정+날짜) & 좌측 2열(구분+프로젝트) 엑셀 틀 고정 */
+@media (min-width: 961px) {
+  .ct-scroll-wrap {
+    overflow: auto;
+    max-height: calc(100dvh - 248px);
+    min-height: 360px;
+    overscroll-behavior: contain;
+  }
+}
+
+/* 3. 팀일정 행 높이 1주·2주·월간 100% 통일 (상세 32px / 한눈에 28px) */
+.ct-table thead tr.ct-head-team th {
+  position: sticky;
+  top: 0;
+  z-index: 12;
+  height: 32px;
+  max-height: 32px;
+  padding: 0 6px;
+  vertical-align: middle;
+  background: #f8fafc;
+  box-sizing: border-box;
+}
+.ct-table thead tr.ct-head-dates th {
+  position: sticky;
+  top: 32px;
+  z-index: 12;
+  height: 40px;
+  padding: 3px 4px;
+  vertical-align: middle;
+  background: var(--surface-2);
+  box-sizing: border-box;
+}
+.ct-table thead tr.ct-head-team th.ct-col-cat,
+.ct-table thead tr.ct-head-dates th.ct-col-cat,
+.ct-table thead tr.ct-head-dates th.ct-col-proj {
+  z-index: 20;
+}
+.ct-corner-hdr {
+  text-align: center !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  color: var(--muted) !important;
+  letter-spacing: 0.02em;
+}
+.ct-team-event-text {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--brand-mpmg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.2;
+}
+.ct-head-dates .ct-dow {
+  line-height: 1.1;
+  margin-bottom: 1px;
+}
+.ct-head-dates .ct-dom {
+  line-height: 1.15;
+}
+
+/* 4. 한눈에 뷰 초슬림 헤더 (28px + 34px = 62px) & 그리드 노이즈 제거 */
+.ct-table.is-compact thead tr.ct-head-team th {
+  height: 28px;
+  max-height: 28px;
+  padding: 0 2px;
+  text-align: center;
+}
+.ct-table.is-compact thead tr.ct-head-dates th {
+  top: 28px;
+  height: 34px;
+  padding: 2px 2px;
+}
+.ct-table.is-compact .ct-dow {
+  font-size: 9px;
+  line-height: 1.05;
+}
+.ct-table.is-compact .ct-dom {
+  font-size: 11px;
+  line-height: 1.1;
+}
+.ct-table.is-compact .ct-col-note {
+  width: 38px;
+  min-width: 38px;
+  max-width: 42px;
+}
+.ct-table.is-compact .ct-compact-empty-dot {
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+.ct-table.is-compact .ct-task-cell:hover .ct-compact-empty-dot {
+  opacity: 1;
+  color: #94a3b8;
+}
+.ct-table.is-compact .ct-proj-row > td {
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+.ct-table.is-compact .ct-proj-title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11.5px;
+  line-height: 1.25;
+}
+.ct-table.is-compact .ct-task-cell {
+  min-height: 34px;
+}
+.ct-compact-note-pin sup {
+  font-size: 8px;
+  margin-left: 1px;
+}
+
+/* 상세 뷰 여유 칼럼 폭 */
+.ct-table:not(.is-compact) .ct-col-day {
+  width: 168px;
+  min-width: 168px;
+  max-width: 190px;
+}
+.ct-table:not(.is-compact) .ct-col-day.is-weekend {
+  width: 110px;
+  min-width: 110px;
+}
+.ct-table:not(.is-compact) .ct-note-cell .ct-note-list {
+  font-size: 11px;
+  padding-left: 13px;
+  line-height: 1.4;
+}
+
+/* 5. 담당자 아코디언 행 (클릭 펼침/접힘 + 요약 배지 + 접힌 상태 일자 히트맵 도트) */
+.ct-member-row td {
+  height: 36px;
+  padding: 4px 8px;
+  vertical-align: middle;
+}
+.ct-member-row.is-me-row .ct-member-head-cell {
+  box-shadow: inset 3px 0 0 var(--primary), 2px 0 6px rgba(15, 23, 42, 0.05);
+}
+.ct-member-head-cell {
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.13s;
+}
+.ct-member-head-cell:hover {
+  filter: brightness(0.97);
+}
+.ct-member-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: rgba(41, 41, 140, 0.1);
+  color: var(--brand-mpmg);
+  font-size: 10px;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+.ct-member-row.is-collapsed .ct-member-chevron {
+  background: rgba(100, 116, 139, 0.14);
+  color: var(--muted);
+}
+.ct-member-name {
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--text);
+  white-space: nowrap;
+}
+.ct-member-stat-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.06);
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ct-member-stat-pill.is-warn {
+  background: var(--warn-bg);
+  color: #b45309;
+}
+.ct-member-stat-pill.is-danger {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+/* 접힌 담당자 행의 일자별 미니 히트맵 도트 */
+.ct-leave-cell.is-collapsed-heat {
+  cursor: pointer;
+  padding: 2px 3px !important;
+}
+.ct-heat-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  flex-wrap: wrap;
+}
+.ct-heat-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 19px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+.ct-heat-pill.is-deadline {
+  border-color: rgba(220, 38, 38, 0.45);
+  background: #fff5f5;
+}
+.ct-heat-star {
+  font-size: 9px;
+  font-weight: 900;
+  color: var(--danger);
+  line-height: 1;
+}
+.ct-heat-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.ct-heat-dot.st-plan { background: #64748b; }
+.ct-heat-dot.st-working { background: #2563eb; }
+.ct-heat-dot.st-shared { background: #7c3aed; }
+.ct-heat-dot.st-confirm { background: #d97706; }
+.ct-heat-dot.st-revision { background: #dc2626; }
+.ct-heat-dot.st-order { background: #0d9488; }
+.ct-heat-dot.st-done { background: #16a34a; }
+.ct-heat-more {
+  font-size: 9px;
+  font-weight: 800;
+  color: var(--muted);
+  line-height: 1;
+}
+.ct-leave-badge.is-mini {
+  padding: 1px 5px;
+  font-size: 9.5px;
+}

@@ -15,7 +15,7 @@ import {
   signOut,
   state,
   updatePassword,
-} from './firebase-state.js?v=7';
+} from './firebase-state.js?v=8';
 import {
   applyThemeMode,
   canAccessCreativeWorkTabs,
@@ -35,7 +35,7 @@ import {
   scrollMainToTop,
   shiftDateStr,
   showToast,
-} from './utils.js?v=7';
+} from './utils.js?v=8';
 import {
   checkForAppUpdate,
   ensureCreativeRequestsSubscribed,
@@ -44,7 +44,7 @@ import {
   setRenderCallback,
   startRealtimeListeners,
   stopRealtimeListeners,
-} from './data-sync.js?v=7';
+} from './data-sync.js?v=8';
 import {
   initNotifications,
   renderNotifSurfaces,
@@ -52,15 +52,15 @@ import {
   startCreativeNotifListener,
   updateNotifBadgeUI,
   updateReleaseBadgeUI,
-} from './notifications.js?v=7';
-import { bindTimelineEvents, hideHoverCard, renderTimelineTab } from './views-timeline.js?v=7';
+} from './notifications.js?v=8';
+import { bindTimelineEvents, hideHoverCard, renderTimelineTab } from './views-timeline.js?v=8';
 import {
   bindBoardsEvents,
   renderMyTasksTab,
   renderRequestsTab,
   renderRoadmapTab,
   renderTeamSettingsTab,
-} from './views-boards.js?v=7';
+} from './views-boards.js?v=8';
 import {
   bindModalEvents,
   closeModal,
@@ -70,7 +70,7 @@ import {
   openRequestModal,
   openTaskModal,
   showAppConfirm,
-} from './modals.js?v=7';
+} from './modals.js?v=8';
 
 // =========================================================
 // 앱 셸 & 탭 렌더링
@@ -590,6 +590,7 @@ document.addEventListener('click', (e) => {
   const impBtn = e.target.closest('[data-imp-email]');
   if (impBtn) {
     state.impersonateEmail = impBtn.dataset.impEmail || '';
+    state.memberExpandOverrides = {};
     if (!$('impersonateModal')?.classList.contains('hidden')) {
       closeModal('impersonateModal');
     }

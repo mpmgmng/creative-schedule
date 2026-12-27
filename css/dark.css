@@ -650,3 +650,47 @@
     background: rgba(59, 130, 246, 0.18);
   }
 }
+
+/* [v8] 다크모드 상단 고정 헤더 · 담당자 아코디언 · 일자별 히트맵 도트 */
+[data-theme="dark"] .ct-table thead tr.ct-head-team th {
+  background: var(--surface-2);
+}
+[data-theme="dark"] .ct-table thead tr.ct-head-dates th {
+  background: var(--surface-2);
+}
+[data-theme="dark"] .ct-table thead tr.ct-head-dates th.is-today {
+  background: #4f46e5;
+  color: #ffffff;
+}
+[data-theme="dark"] .ct-table thead tr.ct-head-dates th.ct-col-note {
+  background: #2c2410;
+  color: #fde68a;
+}
+[data-theme="dark"] .ct-member-chevron {
+  background: rgba(129, 140, 248, 0.22);
+  color: #c7d2fe;
+}
+[data-theme="dark"] .ct-member-row.is-collapsed .ct-member-chevron {
+  background: rgba(148, 163, 184, 0.16);
+  color: #94a3b8;
+}
+[data-theme="dark"] .ct-member-stat-pill {
+  background: rgba(255, 255, 255, 0.08);
+  color: #cbd5e1;
+}
+[data-theme="dark"] .ct-member-stat-pill.is-warn {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fcd34d;
+}
+[data-theme="dark"] .ct-member-stat-pill.is-danger {
+  background: rgba(239, 68, 68, 0.22);
+  color: #fca5a5;
+}
+[data-theme="dark"] .ct-heat-pill {
+  background: rgba(15, 23, 42, 0.72);
+  border-color: rgba(148, 163, 184, 0.28);
+}
+[data-theme="dark"] .ct-heat-pill.is-deadline {
+  border-color: rgba(248, 113, 113, 0.55);
+  background: rgba(127, 29, 29, 0.35);
+}

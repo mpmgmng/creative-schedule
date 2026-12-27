@@ -206,7 +206,8 @@ export const state = {
   staffTeamFilter: 'all',
   staffSearch: '',
 
-  // Inline editing & DnD state
+  // Accordion & Inline editing & DnD state
+  memberExpandOverrides: {}, // { [`${partKey}__${memberName}`]: bool }
   inlineCellKey: '', // `${projectId}__${dateYmd}`
   inlineTaskId: '',
   dragTaskId: '',
