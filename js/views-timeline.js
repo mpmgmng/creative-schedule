@@ -1,5 +1,5 @@
 // MPMG MUSIC Creative Calendar v3 — js/views-timeline.js
-import { $, QUICK_TASK_KEYWORDS, state } from './firebase-state.js?v=10';
+import { $, QUICK_TASK_KEYWORDS, state } from './firebase-state.js?v=11';
 import {
   buildTimelineColumns,
   canAccessCreativeWorkTabs,
@@ -11,6 +11,7 @@ import {
   getCreativeMembers,
   getDdayDiff,
   getEffectiveUser,
+  getMemberCreativeFlags,
   getMainScrollEl,
   getNextTaskStatus,
   getStatusMeta,
@@ -18,13 +19,13 @@ import {
   getWeekDates,
   shiftDateStr,
   showToast,
-} from './utils.js?v=10';
-import { ensureCreativeTasksCoverDate, importRealDesignSheetData, saveCreativeTask } from './data-sync.js?v=10';
+} from './utils.js?v=11';
+import { ensureCreativeTasksCoverDate, saveCreativeTask } from './data-sync.js?v=11';
 import {
   getCreativeLeadEmails,
   getEmailByStaffName,
   sendCreativeInAppNotif,
-} from './notifications.js?v=10';
+} from './notifications.js?v=11';
 import {
   applyTaskStatusChange,
   closeStatusPopover,
@@ -32,7 +33,7 @@ import {
   openStatusPopover,
   openQuickDayModal,
   openTaskModal,
-} from './modals.js?v=10';
+} from './modals.js?v=11';
 
 let hoverTimer = 0;
 
@@ -237,6 +238,16 @@ function isMemberRowExpanded(secKey, memberName, user, hasActiveFilter) {
   return Boolean(user?.name && memberName === user.name);
 }
 
+function getOrderedPartSections(user, partFilter) {
+  const designSec = { key: 'design', label: '디자인 파트', icon: '✦', cls: 'is-design' };
+  const videoSec = { key: 'video', label: '영상 파트', icon: '▶', cls: 'is-video' };
+  if (partFilter === 'design') return [designSec];
+  if (partFilter === 'video') return [videoSec];
+  const flags = getMemberCreativeFlags(user);
+  const videoFirst = Boolean(flags.isVideo && !flags.isDesign);
+  return videoFirst ? [videoSec, designSec] : [designSec, videoSec];
+}
+
 export function renderTimelineTab() {
   const user = getEffectiveUser();
   if (!user) return;
@@ -355,24 +366,14 @@ export function renderTimelineTab() {
         <td colspan="${cols.length + 2}">
           <div class="grouped-empty-state">
             표시할 크리에이티브 프로젝트가 없습니다.<br />
-            우측 상단 <strong>+ 프로젝트</strong> 버튼으로 추가하거나, 아래 버튼으로 <strong>주간캘린더_2612</strong> 시트 데이터를 바로 불러와 검토할 수 있습니다.
-            ${canEdit ? '<div style="margin-top:12px;"><button type="button" class="btn btn-primary btn-sm" data-quick-import-2612="1">주간캘린더_2612 시트 데이터 불러오기</button></div>' : ''}
+            ${canEdit ? '우측 상단 <strong>+ 프로젝트</strong> 버튼으로 새 프로젝트 행을 추가해 주세요.' : '등록된 프로젝트가 아직 없습니다.'}
           </div>
         </td>
       </tr>
     `);
   } else {
     const isMonthRange = state.rangeMode === '1m';
-    const partSections = state.partFilter === 'all'
-      ? [
-          { key: 'design', label: '디자인 파트', icon: '✦', cls: 'is-design' },
-          { key: 'video', label: '영상 파트', icon: '▶', cls: 'is-video' },
-        ]
-      : [
-          state.partFilter === 'video'
-            ? { key: 'video', label: '영상 파트', icon: '▶', cls: 'is-video' }
-            : { key: 'design', label: '디자인 파트', icon: '✦', cls: 'is-design' },
-        ];
+    const partSections = getOrderedPartSections(user, state.partFilter);
 
     const hasActiveFilter = Boolean(state.searchQuery || state.confirmOnly || state.deadlineOnly || state.myOnly);
 
@@ -805,16 +806,7 @@ function renderMobileTimeline(displayMembers, projects, tasks, canEdit, today, u
       `;
     };
 
-    const partSections = state.partFilter === 'all'
-      ? [
-          { key: 'design', label: '디자인 파트', icon: '✦', cls: 'is-design' },
-          { key: 'video', label: '영상 파트', icon: '▶', cls: 'is-video' },
-        ]
-      : [
-          state.partFilter === 'video'
-            ? { key: 'video', label: '영상 파트', icon: '▶', cls: 'is-video' }
-            : { key: 'design', label: '디자인 파트', icon: '✦', cls: 'is-design' },
-        ];
+    const partSections = getOrderedPartSections(user, state.partFilter);
 
     const mRenderedKeys = [];
     let mExpandedCnt = 0;
@@ -946,16 +938,7 @@ function renderMobileTimeline(displayMembers, projects, tasks, canEdit, today, u
     `
     : '';
 
-  const dayPartSections = state.partFilter === 'all'
-    ? [
-        { key: 'design', label: '디자인 파트', icon: '✦', cls: 'is-design' },
-        { key: 'video', label: '영상 파트', icon: '▶', cls: 'is-video' },
-      ]
-    : [
-        state.partFilter === 'video'
-          ? { key: 'video', label: '영상 파트', icon: '▶', cls: 'is-video' }
-          : { key: 'design', label: '디자인 파트', icon: '✦', cls: 'is-design' },
-      ];
+  const dayPartSections = getOrderedPartSections(user, state.partFilter);
 
   const memberCards = [];
   for (const sec of dayPartSections) {
@@ -1297,25 +1280,6 @@ export function bindTimelineEvents(switchTabFn) {
     const t = e.target;
     const user = getEffectiveUser();
     const canEdit = canEditCreativeBoard(user);
-
-    const qImpBtn = t.closest('[data-quick-import-2612]');
-    if (qImpBtn && canEdit) {
-      qImpBtn.disabled = true;
-      try {
-        showToast('주간캘린더_2612 시트 데이터를 불러오는 중...');
-        const res = await importRealDesignSheetData();
-        state.anchorDate = '2026-12-21';
-        state.mobileSelectedDate = '2026-12-22';
-        state.rangeMode = '1m';
-        ensureCreativeTasksCoverDate('2026-12-21');
-        showToast(`주간캘린더_2612 데이터 불러오기 완료! (프로젝트 ${res.projects} · 작업 ${res.tasks} · 요청 ${res.requests})`);
-      } catch (err) {
-        showToast(`불러오기 실패: ${err?.message || '권한 또는 네트워크 오류'}`, 'danger', 4200);
-      } finally {
-        qImpBtn.disabled = false;
-      }
-      return;
-    }
 
     const pBtn = t.closest('[data-pulse-cr]');
     if (pBtn) {

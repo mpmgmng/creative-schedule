@@ -753,3 +753,21 @@
   color: #93c5fd;
   background: rgba(59, 130, 246, 0.18);
 }
+
+/* [v11] 다크모드 검색형 프로젝트 피커 · 댓글 수정/삭제 · 연간 로드맵 리디자인 */
+[data-theme="dark"] .proj-picker-trigger { background: var(--surface-2); border-color: var(--border); color: var(--text); }
+[data-theme="dark"] .proj-picker-trigger:disabled { background: #0f172a; color: #94a3b8; }
+[data-theme="dark"] .proj-picker-dropdown { background: var(--surface); border-color: var(--border); box-shadow: 0 20px 48px rgba(0, 0, 0, 0.58); }
+[data-theme="dark"] .pp-owner { color: #a5b4fc; }
+[data-theme="dark"] .pp-owner-chip { background: var(--surface-2); border-color: var(--border); color: #94a3b8; }
+[data-theme="dark"] .pp-owner-chip.active { background: var(--primary); border-color: var(--primary); color: #ffffff; }
+[data-theme="dark"] .pp-opt-item { border-color: rgba(255, 255, 255, 0.06); }
+[data-theme="dark"] .pp-opt-item.is-selected { border-color: var(--primary); }
+[data-theme="dark"] .roadmap-table thead tr.rm-q-row th.rm-q-hdr { background: var(--surface-3); color: #c7d2fe; }
+[data-theme="dark"] .roadmap-table th.is-cur-month { background: #4f46e5 !important; color: #ffffff !important; }
+[data-theme="dark"] .roadmap-table td.is-cur-month { background: rgba(59, 130, 246, 0.12); }
+[data-theme="dark"] .rm-event-pill { border-color: rgba(255, 255, 255, 0.08); color: var(--text); }
+[data-theme="dark"] .rm-event-pill.is-pivot { background: #2c2410; border-left-color: #fbbf24; color: #fde68a; }
+[data-theme="dark"] .rm-m-item.is-pivot { background: #2c2410; border-color: rgba(251, 191, 36, 0.35); }
+[data-theme="dark"] .rm-m-item.is-pivot .rm-m-month { color: #fde68a; }
+[data-theme="dark"] .rm-m-item.is-cur-month { background: rgba(59, 130, 246, 0.18); border-color: rgba(96, 165, 250, 0.55); }

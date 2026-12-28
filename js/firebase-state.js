@@ -213,6 +213,7 @@ export const state = {
   myTasksPart: 'all', // 'all' | 'design' | 'video'
   myTasksMember: '', // '' | 특정 팀원 이름
   myTasksStatusFilter: 'all', // 'all' | 'confirm' | 'urgent'
+  roadmapOwnerFilter: 'all',
   staffTeamFilter: 'all',
   staffSearch: '',
 
@@ -237,4 +238,7 @@ export const appRuntime = {
   activeDialogCancelVal: false,
   taskFormStatus: 'working',
   taskFormTags: [],
+  editingCommentIdx: -1,
+  projectPickerOwner: 'all',
+  projectPickerQuery: '',
 };

@@ -1,5 +1,5 @@
 // MPMG MUSIC Creative Calendar v1 — js/views-boards.js
-import { $, ROLE_LABELS, TEAM_META, state } from './firebase-state.js?v=10';
+import { $, ROLE_LABELS, TEAM_META, state } from './firebase-state.js?v=11';
 import {
   canConfirmCreativeTask,
   canEditCreativeBoard,
@@ -8,49 +8,38 @@ import {
   copyTextToClipboard,
   esc,
   formatShortDate,
-  formatShortTimestamp,
   getCategoryTheme,
   getCreativeMembers,
   getDdayDiff,
   getEffectiveUser,
   getMainScrollEl,
   getMemberCreativeFlags,
-  getNextTaskStatus,
+  getTeamSettingsManageScope,
   getStatusMeta,
   getTodayKstStr,
   getWeekDates,
   isAdminRole,
   showToast,
-} from './utils.js?v=10';
+} from './utils.js?v=11';
 import {
   ensureRoadmapYearInitialized,
   saveCreativeConfigPatch,
   saveCreativeProject,
   saveCreativeRequest,
   saveCreativeTask,
-  CREATIVE_APPS_SCRIPT_TEMPLATE,
-  commitParsedSheetImport,
-  ensureCreativeTasksCoverDate,
-  importRealDesignSheetData,
-  parseCreativeSheetTsv,
-  runLiveCreativeSheetSync,
-} from './data-sync.js?v=10';
+} from './data-sync.js?v=11';
 import {
   getCreativeBriefingData,
-  getCreativeLeadEmails,
   getEmailByStaffName,
   sendCreativeInAppNotif,
-} from './notifications.js?v=10';
+} from './notifications.js?v=11';
 import {
   applyTaskStatusChange,
-  closeModal,
   openStatusPopover,
-  openModal,
   openQuickDayModal,
   openRequestModal,
   openTaskModal,
-  showAppConfirm,
-} from './modals.js?v=10';
+} from './modals.js?v=11';
 
 // =========================================================
 // 탭 2: 내 작업 · 마감 관리
@@ -395,49 +384,100 @@ export function renderRoadmapTab() {
   const canEdit = canManageCreativeTeam(user) || canEditCreativeBoard(user);
   $('roadmapYearLabel').textContent = `${year}년`;
 
+  const ownerBar = $('roadmapOwnerFilters');
+  const mobileWrap = $('roadmapMobileWrap');
+
   if (!state.roadmapLoaded) {
+    if (ownerBar) ownerBar.innerHTML = '';
     $('roadmapWrap').innerHTML = '<div class="grouped-empty-state">연간 로드맵을 불러오는 중입니다...</div>';
+    if (mobileWrap) mobileWrap.innerHTML = '<div class="grouped-empty-state">연간 로드맵을 불러오는 중입니다...</div>';
     return;
   }
+
   const yearData = state.roadmapByYear?.[year];
-  if (!yearData || !Array.isArray(yearData.rows) || yearData.rows.length === 0) {
-    $('roadmapWrap').innerHTML = `
+  const allRows = Array.isArray(yearData?.rows) ? yearData.rows : [];
+  if (allRows.length === 0) {
+    if (ownerBar) ownerBar.innerHTML = '';
+    const emptyHtml = `
       <div class="grouped-empty-state">
         ${year}년 로드맵이 아직 생성되지 않았습니다.<br />
         ${canEdit ? `<button type="button" id="btnInitRoadmapYear" class="btn btn-primary btn-sm" style="margin-top:10px;">${year}년 기본 로드맵 생성</button>` : ''}
       </div>
     `;
+    $('roadmapWrap').innerHTML = emptyHtml;
+    if (mobileWrap) mobileWrap.innerHTML = emptyHtml;
     return;
   }
+
+  const owners = Array.from(new Set(allRows.map((r) => r.owner).filter(Boolean)));
+  if (state.roadmapOwnerFilter !== 'all' && !owners.includes(state.roadmapOwnerFilter)) {
+    state.roadmapOwnerFilter = 'all';
+  }
+  if (ownerBar) {
+    ownerBar.innerHTML = `
+      <button type="button" class="chip ${state.roadmapOwnerFilter === 'all' ? 'active' : ''}" data-rm-owner="all">전체 (${allRows.length})</button>
+      ${owners.map((nm) => {
+        const cnt = allRows.filter((r) => r.owner === nm).length;
+        return `<button type="button" class="chip ${state.roadmapOwnerFilter === nm ? 'active' : ''}" data-rm-owner="${esc(nm)}">${esc(nm)} (${cnt})</button>`;
+      }).join('')}
+    `;
+  }
+
+  const shownRows = state.roadmapOwnerFilter === 'all'
+    ? allRows
+    : allRows.filter((r) => r.owner === state.roadmapOwnerFilter);
+
+  const todayStr = getTodayKstStr();
+  const curYearNum = Number(todayStr.slice(0, 4));
+  const curMonthKey = year === curYearNum ? `m${Number(todayStr.slice(5, 7))}` : '';
 
   const cols = [
     { key: 'm1', label: '1월' }, { key: 'm2', label: '2월' }, { key: 'm3', label: '3월' },
     { key: 'm4', label: '4월' }, { key: 'm5', label: '5월' }, { key: 'm6', label: '6월' },
-    { key: 'pivot', label: '분기점 (6개월 리뷰)', isPivot: true },
+    { key: 'pivot', label: '6개월 분기점', isPivot: true },
     { key: 'm7', label: '7월' }, { key: 'm8', label: '8월' }, { key: 'm9', label: '9월' },
     { key: 'm10', label: '10월' }, { key: 'm11', label: '11월' }, { key: 'm12', label: '12월' },
   ];
 
+  const renderCellPills = (val, theme, isPivot) => {
+    const lines = String(val || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    if (lines.length === 0) return '';
+    return `<div class="rm-pill-stack">${lines.map((ln) => `<span class="rm-event-pill ${isPivot ? 'is-pivot' : ''}" style="--accent:${theme.accent};--row-bg:${theme.bg};">${esc(ln)}</span>`).join('')}</div>`;
+  };
+
   $('roadmapWrap').innerHTML = `
     <table class="roadmap-table">
       <thead>
-        <tr>
-          <th class="rm-sticky-col">구분 · 담당</th>
-          ${cols.map((c) => `<th class="${c.isPivot ? 'rm-pivot-col' : ''}">${c.label}</th>`).join('')}
+        <tr class="rm-q-row">
+          <th class="rm-sticky-col" rowspan="2">구분 · 담당</th>
+          <th colspan="3" class="rm-q-hdr">1분기 (Q1)</th>
+          <th colspan="3" class="rm-q-hdr">2분기 (Q2)</th>
+          <th class="rm-pivot-col rm-q-hdr" rowspan="2">분기점<br /><small>6개월 리뷰</small></th>
+          <th colspan="3" class="rm-q-hdr">3분기 (Q3)</th>
+          <th colspan="3" class="rm-q-hdr">4분기 (Q4)</th>
+        </tr>
+        <tr class="rm-m-row">
+          ${cols.filter((c) => !c.isPivot).map((c) => `<th class="${c.key === curMonthKey ? 'is-cur-month' : ''}">${c.label}</th>`).join('')}
         </tr>
       </thead>
       <tbody>
-        ${yearData.rows.map((r) => {
+        ${shownRows.map((r) => {
           const theme = getCategoryTheme(r.artist);
           return `
-            <tr>
+            <tr class="rm-data-row" style="--row-accent:${theme.accent};--row-bg:${theme.bg};">
               <td class="rm-sticky-col">
                 <span class="ct-cat-badge" style="--accent:${theme.accent};--row-bg:${theme.bg};">${esc(r.artist)}</span>
-                <div style="font-size:10.5px;color:var(--muted);margin-top:3px;">${esc(r.owner || '')}</div>
+                <div class="rm-owner-sub">${esc(r.owner || '')}</div>
               </td>
               ${cols.map((c) => {
                 const val = r.cells?.[c.key] || '';
-                return `<td class="rm-cell ${c.isPivot ? 'rm-pivot-col' : ''}" ${canEdit ? `data-edit-rm="${year}__${esc(r.id)}__${c.key}__${esc(r.artist)} ${c.label}"` : ''}>${esc(val)}</td>`;
+                const cls = [
+                  'rm-cell',
+                  c.isPivot ? 'rm-pivot-col' : '',
+                  c.key === curMonthKey ? 'is-cur-month' : '',
+                  val ? 'has-val' : '',
+                ].filter(Boolean).join(' ');
+                return `<td class="${cls}" ${canEdit ? `data-edit-rm="${year}__${esc(r.id)}__${c.key}__${esc(r.artist)} ${c.label}"` : ''}>${renderCellPills(val, theme, c.isPivot)}</td>`;
               }).join('')}
             </tr>
           `;
@@ -445,114 +485,146 @@ export function renderRoadmapTab() {
       </tbody>
     </table>
   `;
+
+  if (mobileWrap) {
+    mobileWrap.innerHTML = shownRows.map((r) => {
+      const theme = getCategoryTheme(r.artist);
+      const entries = cols
+        .map((c) => ({ col: c, val: String(r.cells?.[c.key] || '').trim() }))
+        .filter((e) => e.val);
+      return `
+        <div class="rm-m-card" style="--accent:${theme.accent};--row-bg:${theme.bg};">
+          <div class="rm-m-card-head">
+            <span class="ct-cat-badge" style="--accent:${theme.accent};--row-bg:var(--surface);">${esc(r.artist)}</span>
+            <span class="rm-m-owner">${esc(r.owner || '')} · ${entries.length}건</span>
+          </div>
+          <div class="rm-m-card-body">
+            ${entries.length > 0
+              ? entries.map(({ col, val }) => `
+                  <button type="button" class="rm-m-item ${col.isPivot ? 'is-pivot' : ''} ${col.key === curMonthKey ? 'is-cur-month' : ''}"
+                    ${canEdit ? `data-edit-rm="${year}__${esc(r.id)}__${col.key}__${esc(r.artist)} ${col.label}"` : ''}>
+                    <span class="rm-m-month">${esc(col.label)}</span>
+                    <span class="rm-m-text">${esc(val)}</span>
+                  </button>
+                `).join('')
+              : '<div style="font-size:11.5px;color:var(--muted);">등록된 연간 일정이 없습니다.</div>'}
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
 }
 
 // =========================================================
-// 탭 5: 크리에이티브 팀 · 파트 설정 (스타일리스트 토글 UI)
+// 탭 5: 크리에이티브 · 파트 설정 (크리에이티브 팀 전용 + 디자인/영상 팀장 권한 분리)
 // =========================================================
 export function renderTeamSettingsTab() {
   const user = getEffectiveUser();
   if (!user || !canManageCreativeTeam(user)) return;
-  const isSuperAdmin = user.role === 'admin';
 
-  const teamOrder = [
+  const scope = getTeamSettingsManageScope(user);
+  const badgeEl = $('teamScopeBadge');
+  if (badgeEl) badgeEl.textContent = scope.label || '파트 설정';
+
+  const creativeStaff = (state.staffList || []).filter((s) => {
+    if (!s || s.active === false || s.role === 'admin') return false;
+    const isCrTeam = String(s.team || '').toLowerCase() === 'creative';
+    const flags = getMemberCreativeFlags(s);
+    return isCrTeam || flags.isDesign || flags.isVideo || flags.isCreativeLead;
+  });
+
+  const filterDefs = [
     { key: 'all', label: '전체' },
-    { key: 'creative', label: '크리에이티브' },
-    { key: 'management', label: '매니지먼트' },
-    { key: 'marketing', label: '마케팅' },
-    { key: 'anr', label: 'A&R' },
-    { key: 'none', label: 'MPMG MUSIC' },
+    { key: 'design', label: '디자인' },
+    { key: 'video', label: '영상' },
+    { key: 'unset', label: '미설정' },
   ];
+  if (!filterDefs.some((d) => d.key === state.staffTeamFilter)) {
+    state.staffTeamFilter = 'all';
+  }
 
-  const activeStaff = (state.staffList || []).filter((s) => s && s.active !== false);
+  const matchPartFilter = (s, filterKey) => {
+    const f = getMemberCreativeFlags(s);
+    if (filterKey === 'design') return f.isDesign;
+    if (filterKey === 'video') return f.isVideo;
+    if (filterKey === 'unset') return !f.isDesign && !f.isVideo;
+    return true;
+  };
 
   const chipsEl = $('teamFilterChips');
   if (chipsEl) {
-    chipsEl.innerHTML = teamOrder.map((t) => {
-      const cnt = t.key === 'all'
-        ? activeStaff.length
-        : activeStaff.filter((s) => (s.team || 'none') === t.key).length;
-      if (t.key !== 'all' && cnt === 0) return '';
-      const tCls = TEAM_META[t.key]?.cls || '';
-      const dot = tCls ? `<span class="chip-team-dot ${tCls}"></span>` : '';
-      return `<button type="button" class="chip ${state.staffTeamFilter === t.key ? 'active' : ''}" data-cr-team-filter="${t.key}">${dot}${esc(t.label)} (${cnt})</button>`;
+    chipsEl.innerHTML = filterDefs.map((f) => {
+      const cnt = creativeStaff.filter((s) => matchPartFilter(s, f.key)).length;
+      return `<button type="button" class="chip ${state.staffTeamFilter === f.key ? 'active' : ''}" data-cr-team-filter="${f.key}">${esc(f.label)} (${cnt})</button>`;
     }).join('');
   }
 
   const q = (state.staffSearch || '').trim().toLowerCase();
   const roleOrder = { admin: 0, subadmin: 1, lead: 2, manager: 2, member: 3, viewer: 4 };
-  const groups = state.staffTeamFilter === 'all'
-    ? teamOrder.filter((t) => t.key !== 'all')
-    : teamOrder.filter((t) => t.key === state.staffTeamFilter);
+  const members = creativeStaff
+    .filter((s) => matchPartFilter(s, state.staffTeamFilter))
+    .filter((s) => !q || `${s.name || ''} ${s.email || ''}`.toLowerCase().includes(q))
+    .sort((a, b) => {
+      const rw = (roleOrder[a.role] ?? 9) - (roleOrder[b.role] ?? 9);
+      if (rw !== 0) return rw;
+      return String(a.name || '').localeCompare(String(b.name || ''), 'ko');
+    });
 
-  const sections = [];
-  for (const grp of groups) {
-    const members = activeStaff
-      .filter((s) => (s.team || 'none') === grp.key)
-      .filter((s) => !q || `${s.name || ''} ${s.email || ''}`.toLowerCase().includes(q))
-      .sort((a, b) => {
-        const rw = (roleOrder[a.role] ?? 9) - (roleOrder[b.role] ?? 9);
-        if (rw !== 0) return rw;
-        return String(a.name || '').localeCompare(String(b.name || ''), 'ko');
-      });
-    if (members.length === 0) continue;
-
-    const tm = TEAM_META[grp.key] || TEAM_META.none;
-    const rowsHtml = members.map((s) => {
-      const email = String(s.email || '').toLowerCase();
-      const flags = getMemberCreativeFlags(s);
-      const baseRoleLabel = ROLE_LABELS[s.role] || s.role;
-      const isTargetSuperAdmin = s.role === 'admin';
-      const crRoleLabel = isTargetSuperAdmin
-        ? '총괄 관리자'
-        : flags.isCreativeLead
-          ? '크리에이티브 LEADER'
-          : (flags.isDesign || flags.isVideo)
-            ? '크리에이티브 담당자'
-            : '타팀 열람·요청자';
-
-      return `
-        <div class="staff-toggle-row">
-          <div class="staff-toggle-info">
-            <span class="uc-team ${tm.cls}">${esc(tm.label)}</span>
-            <strong>${esc(s.name)}</strong>
-            <span class="badge badge-info">${esc(baseRoleLabel)}</span>
-            <span class="badge ${isTargetSuperAdmin || flags.isCreativeLead ? 'badge-artist' : (flags.isDesign || flags.isVideo) ? 'badge-ok' : 'badge-info'}">${crRoleLabel}</span>
-            <span style="font-size:11.5px;color:var(--muted);">${esc(email)}</span>
-          </div>
-          <div class="staff-toggle-controls">
-            ${isTargetSuperAdmin ? '<span style="font-size:11.5px;color:var(--muted);font-weight:700;">전체 권한 보유</span>' : `
-              <button type="button" class="toggle-chip is-design ${flags.isDesign ? 'is-on' : ''}" data-toggle-part="${esc(email)}__isDesign">
-                <span>디자인</span><span class="tc-track"></span>
-              </button>
-              <button type="button" class="toggle-chip ${flags.isVideo ? 'is-on' : ''}" data-toggle-part="${esc(email)}__isVideo">
-                <span>영상</span><span class="tc-track"></span>
-              </button>
-              ${isSuperAdmin ? `
-                <button type="button" class="toggle-chip is-lead ${flags.isCreativeLead ? 'is-on' : ''}" data-toggle-part="${esc(email)}__isCreativeLead">
-                  <span>크리에이티브 LEADER</span><span class="tc-track"></span>
-                </button>
-              ` : ''}
-            `}
-          </div>
-        </div>
-      `;
-    }).join('');
-
-    sections.push(`
-      <div class="team-section-group">
-        <div class="team-section-head">
-          <span class="uc-team ${tm.cls}">${esc(tm.label)}</span>
-          <span style="color:var(--muted);font-size:12px;">${members.length}명</span>
-        </div>
-        <div class="staff-toggle-list">${rowsHtml}</div>
-      </div>
-    `);
+  if (members.length === 0) {
+    $('creativeStaffToggleList').innerHTML = '<div class="grouped-empty-state">조건에 맞는 크리에이티브 팀원이 없습니다.</div>';
+    return;
   }
 
-  $('creativeStaffToggleList').innerHTML = sections.length > 0
-    ? sections.join('')
-    : '<div class="grouped-empty-state">조건에 맞는 직원이 없습니다.</div>';
+  const tm = TEAM_META.creative || TEAM_META.none;
+  const rowsHtml = members.map((s) => {
+    const email = String(s.email || '').toLowerCase();
+    const flags = getMemberCreativeFlags(s);
+    const baseRoleLabel = ROLE_LABELS[s.role] || s.role;
+    const crRoleLabel = flags.isCreativeLead
+      ? '크리에이티브 LEADER'
+      : (flags.isDesign || flags.isVideo)
+        ? '담당자'
+        : '미배정';
+
+    const designCtrlHtml = scope.canDesign
+      ? `<button type="button" class="toggle-chip is-design ${flags.isDesign ? 'is-on' : ''}" data-toggle-part="${esc(email)}__isDesign"><span>디자인</span><span class="tc-track"></span></button>`
+      : (flags.isDesign ? '<span class="badge badge-design">디자인</span>' : '');
+
+    const videoCtrlHtml = scope.canVideo
+      ? `<button type="button" class="toggle-chip ${flags.isVideo ? 'is-on' : ''}" data-toggle-part="${esc(email)}__isVideo"><span>영상</span><span class="tc-track"></span></button>`
+      : (flags.isVideo ? '<span class="badge badge-video">영상</span>' : '');
+
+    const leadCtrlHtml = scope.canLead
+      ? `<button type="button" class="toggle-chip is-lead ${flags.isCreativeLead ? 'is-on' : ''}" data-toggle-part="${esc(email)}__isCreativeLead"><span>크리에이티브 LEADER</span><span class="tc-track"></span></button>`
+      : '';
+
+    return `
+      <div class="staff-toggle-row">
+        <div class="staff-toggle-info">
+          <span class="uc-team ${tm.cls}">${esc(tm.label)}</span>
+          <strong>${esc(s.name)}</strong>
+          <span class="badge badge-info">${esc(baseRoleLabel)}</span>
+          <span class="badge ${flags.isCreativeLead ? 'badge-artist' : (flags.isDesign || flags.isVideo) ? 'badge-ok' : 'badge-info'}">${crRoleLabel}</span>
+          <span style="font-size:11.5px;color:var(--muted);">${esc(email)}</span>
+        </div>
+        <div class="staff-toggle-controls">
+          ${designCtrlHtml}
+          ${videoCtrlHtml}
+          ${leadCtrlHtml}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  $('creativeStaffToggleList').innerHTML = `
+    <div class="team-section-group">
+      <div class="team-section-head">
+        <span class="uc-team ${tm.cls}">${esc(tm.label)}</span>
+        <span style="color:var(--muted);font-size:12px;">${members.length}명</span>
+      </div>
+      <div class="staff-toggle-list">${rowsHtml}</div>
+    </div>
+  `;
 }
 
 export function bindBoardsEvents(switchTabFn) {
@@ -713,8 +785,15 @@ export function bindBoardsEvents(switchTabFn) {
     if (openCard) openRequestModal(openCard.dataset.openReq);
   });
 
-  // 로드맵 셀 클릭 & 기본 생성
-  $('roadmapWrap')?.addEventListener('click', async (e) => {
+  // 로드맵 담당자 필터 & 셀/모바일 카드 클릭 · 기본 생성
+  $('roadmapOwnerFilters')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-rm-owner]');
+    if (!btn) return;
+    state.roadmapOwnerFilter = btn.dataset.rmOwner || 'all';
+    renderRoadmapTab();
+  });
+
+  const handleRoadmapEditClick = async (e) => {
     const user = getEffectiveUser();
     if (!canEditCreativeBoard(user)) return;
     if (e.target.closest('#btnInitRoadmapYear')) {
@@ -728,18 +807,25 @@ export function bindBoardsEvents(switchTabFn) {
       const curVal = state.roadmapByYear?.[y]?.rows?.find((r) => r.id === rowId)?.cells?.[colKey] || '';
       openQuickDayModal('roadmap', `${y}__${rowId}__${colKey}`, `${y}년 ${title}`, curVal);
     }
-  });
+  };
+  $('roadmapWrap')?.addEventListener('click', handleRoadmapEditClick);
+  $('roadmapMobileWrap')?.addEventListener('click', handleRoadmapEditClick);
 
   // 크리에이티브 팀 파트 토글 (스타일리스트 토글 방식)
   $('creativeStaffToggleList')?.addEventListener('click', async (e) => {
     const btn = e.target.closest('[data-toggle-part]');
     if (!btn) return;
+    const actor = getEffectiveUser();
+    const scope = getTeamSettingsManageScope(actor);
     const [email, field] = btn.dataset.togglePart.split('__');
+    if (field === 'isDesign' && !scope.canDesign) return;
+    if (field === 'isVideo' && !scope.canVideo) return;
+    if (field === 'isCreativeLead' && !scope.canLead) return;
+
     const staff = state.staffList.find((s) => String(s.email || '').toLowerCase() === email);
     if (!staff) return;
     const current = getMemberCreativeFlags(staff);
     const nextFlags = { ...current, [field]: !current[field] };
-    // 팀장 토글을 켜면 기본적으로 디자인도 함께 ON (둘 다 OFF인 경우)
     if (field === 'isCreativeLead' && nextFlags.isCreativeLead && !nextFlags.isDesign && !nextFlags.isVideo) {
       nextFlags.isDesign = true;
     }
@@ -748,7 +834,7 @@ export function bindBoardsEvents(switchTabFn) {
     showToast(`${staff.name} 님 설정이 저장되었습니다.`);
   });
 
-  // 팀 필터 칩 & 검색창
+  // 파트 필터 칩 & 검색창
   $('teamFilterChips')?.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-cr-team-filter]');
     if (!btn) return;
@@ -758,117 +844,6 @@ export function bindBoardsEvents(switchTabFn) {
   $('teamStaffSearch')?.addEventListener('input', (e) => {
     state.staffSearch = e.target.value;
     renderTeamSettingsTab();
-  });
-
-  // 실제 구글 시트(2026.12~2027) 전체 데이터 1클릭 이식
-  $('btnImportRealSheet')?.addEventListener('click', async () => {
-    const ok = await showAppConfirm(
-      '[MPMGMUSIC] 2027 Project Plan - Design 시트의 주간캘린더_2612 데이터를 가져올까요?\n\n• 윤주·정근·선호 프로젝트 26건 및 2026.12 전체 업무 73건 (12.24 최신 반영)\n• 주간 비고(12.07~12.21주) · 팀일정 · 연차/반차/대체휴무 · 최신 피드백 댓글\n• 요청업무 5건 및 2027 연간 로드맵',
-      { okText: '시트 데이터 가져오기' }
-    );
-    if (!ok) return;
-    const btn = $('btnImportRealSheet');
-    if (btn) btn.disabled = true;
-    try {
-      const res = await importRealDesignSheetData();
-      state.anchorDate = '2026-12-21';
-      state.mobileSelectedDate = '2026-12-22';
-      state.rangeMode = '1m';
-      ensureCreativeTasksCoverDate('2026-12-21');
-      showToast(`주간캘린더_2612 가져오기 완료! (프로젝트 ${res.projects} · 작업 ${res.tasks} · 요청 ${res.requests})`);
-      if (switchTabFn) switchTabFn('timeline');
-    } catch (err) {
-      showToast(`가져오기 실패: ${err?.message || 'Firestore 규칙을 확인해 주세요.'}`, 'danger', 4500);
-    } finally {
-      if (btn) btn.disabled = false;
-    }
-  });
-
-  // 시트 복사·붙여넣기 가져오기 모달
-  let parsedSheetCache = null;
-  const refreshSheetPreview = () => {
-    const raw = $('siPasteText')?.value || '';
-    const ym = $('siYearMonth')?.value || '2027-01';
-    const part = $('siDefaultPart')?.value || 'design';
-    const box = $('siPreviewBox');
-    const commitBtn = $('btnCommitSiPaste');
-    if (!raw.trim()) {
-      parsedSheetCache = null;
-      box?.classList.add('hidden');
-      if (commitBtn) commitBtn.disabled = true;
-      return;
-    }
-    const parsed = parseCreativeSheetTsv(raw, ym, part);
-    parsedSheetCache = parsed;
-    box?.classList.remove('hidden');
-    if (parsed.ok) {
-      const assignees = Array.from(new Set(parsed.projects.map((p) => p.assignee))).join(', ');
-      box.innerHTML = `<strong>인식 성공:</strong> 담당자 [${esc(assignees)}] · 프로젝트 <strong>${parsed.projects.length}건</strong> · 일자별 작업 <strong>${parsed.tasks.length}건</strong>`;
-      if (commitBtn) commitBtn.disabled = false;
-    } else {
-      box.innerHTML = `<span style="color:var(--danger);font-weight:700;">${esc(parsed.error)}</span>`;
-      if (commitBtn) commitBtn.disabled = true;
-    }
-  };
-
-  $('btnOpenSheetPasteModal')?.addEventListener('click', () => {
-    $('siYearMonth').value = state.anchorDate.slice(0, 7) || '2027-01';
-    $('siPasteText').value = '';
-    refreshSheetPreview();
-    openModal('sheetImportModal');
-  });
-  $('siPasteText')?.addEventListener('input', refreshSheetPreview);
-  $('siYearMonth')?.addEventListener('change', refreshSheetPreview);
-  $('siDefaultPart')?.addEventListener('change', refreshSheetPreview);
-  $('btnClearSiPaste')?.addEventListener('click', () => {
-    $('siPasteText').value = '';
-    refreshSheetPreview();
-  });
-  $('sheetImportForm')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (!parsedSheetCache?.ok) return;
-    await commitParsedSheetImport(parsedSheetCache);
-    closeModal('sheetImportModal');
-    showToast(`시트 데이터 ${parsedSheetCache.projects.length}개 프로젝트 · ${parsedSheetCache.tasks.length}건 작업이 이식되었습니다.`);
-  });
-
-  // 구글 시트 전체 탭 실시간 동기화 모달
-  $('btnOpenSheetSyncModal')?.addEventListener('click', () => {
-    $('ssWebAppUrl').value = state.creativeConfig?.sheetSyncUrl || '';
-    const lastMs = state.creativeConfig?.lastSyncedAtMs || 0;
-    $('ssLastSyncInfo').textContent = lastMs
-      ? `마지막 전체 동기화: ${formatShortTimestamp(lastMs)}`
-      : '아직 실시간 동기화 URL이 등록되지 않았습니다.';
-    openModal('sheetSyncModal');
-  });
-
-  $('btnCopyCreativeScript')?.addEventListener('click', async () => {
-    const ok = await copyTextToClipboard(CREATIVE_APPS_SCRIPT_TEMPLATE);
-    showToast(ok ? 'Apps Script 코드가 복사되었습니다. 시트의 확장 프로그램 → Apps Script에 붙여넣으세요.' : '복사에 실패했습니다.', ok ? 'default' : 'warn', 3500);
-  });
-
-  $('btnSaveSyncUrl')?.addEventListener('click', async () => {
-    const url = ($('ssWebAppUrl')?.value || '').trim();
-    await saveCreativeConfigPatch({ sheetSyncUrl: url });
-    showToast('시트 동기화 URL이 저장되었습니다.');
-  });
-
-  $('sheetSyncForm')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const url = ($('ssWebAppUrl')?.value || '').trim();
-    const btn = $('btnRunLiveSheetSync');
-    if (btn) btn.disabled = true;
-    try {
-      showToast('구글 시트 전체 탭을 불러오는 중입니다...');
-      const res = await runLiveCreativeSheetSync(url);
-      closeModal('sheetSyncModal');
-      showToast(`전체 ${res.tabs}개 탭 동기화 완료! (프로젝트 ${res.projects} · 작업 ${res.tasks} · 요청 ${res.requests})`, 'default', 4000);
-      if (switchTabFn) switchTabFn('timeline');
-    } catch (err) {
-      showToast(`동기화 실패: ${err?.message || 'URL 및 배포 권한(모든 사용자)을 확인해 주세요.'}`, 'danger', 4800);
-    } finally {
-      if (btn) btn.disabled = false;
-    }
   });
 
   // [v3.9] 연간 로드맵 마우스 드래그 가로 패닝 + Shift+휠 가로 스크롤

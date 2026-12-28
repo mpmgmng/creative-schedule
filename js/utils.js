@@ -9,7 +9,7 @@ import {
   THEME_MOON_SVG,
   THEME_SUN_SVG,
   state,
-} from './firebase-state.js?v=10';
+} from './firebase-state.js?v=11';
 
 export function esc(str) {
   return String(str ?? '')
@@ -246,6 +246,29 @@ export function canViewAllCreativeTeamTasks(user) {
 export function canManageCreativeTeam(user) {
   if (!user) return false;
   return canConfirmCreativeTask(user);
+}
+
+export function getTeamSettingsManageScope(user) {
+  if (!user) return { canDesign: false, canVideo: false, canLead: false, label: '' };
+  if (user.role === 'admin') {
+    return { canDesign: true, canVideo: true, canLead: true, label: '디자인 · 영상 · LEADER 설정' };
+  }
+  if (user.role === 'subadmin') {
+    return { canDesign: true, canVideo: true, canLead: false, label: '디자인 · 영상 설정' };
+  }
+  const flags = getMemberCreativeFlags(user);
+  if (!flags.isCreativeLead) {
+    return { canDesign: false, canVideo: false, canLead: false, label: '' };
+  }
+  const canDesign = Boolean(flags.isDesign || !flags.isVideo);
+  const canVideo = Boolean(flags.isVideo);
+  if (canDesign && canVideo) {
+    return { canDesign: true, canVideo: true, canLead: false, label: '디자인 · 영상 설정' };
+  }
+  if (canVideo) {
+    return { canDesign: false, canVideo: true, canLead: false, label: '영상 파트 전용 설정' };
+  }
+  return { canDesign: true, canVideo: false, canLead: false, label: '디자인 파트 전용 설정' };
 }
 
 export function getCreativeMembers() {

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko" data-app-version="10">
+<html lang="ko" data-app-version="11">
 <head>
   <meta charset="UTF-8" />
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
@@ -31,10 +31,10 @@
   <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <title>MPMG MUSIC 크리에이티브 캘린더</title>
-  <link rel="stylesheet" href="./css/base.css?v=10" />
-  <link rel="stylesheet" href="./css/timeline.css?v=10" />
-  <link rel="stylesheet" href="./css/dark.css?v=10" />
-  <link rel="stylesheet" href="./css/common-shell.css?v=10" />
+  <link rel="stylesheet" href="./css/base.css?v=11" />
+  <link rel="stylesheet" href="./css/timeline.css?v=11" />
+  <link rel="stylesheet" href="./css/dark.css?v=11" />
+  <link rel="stylesheet" href="./css/common-shell.css?v=11" />
 </head>
 <body>
   <!-- 로그인 화면 -->
@@ -271,7 +271,7 @@
               <div class="panel-head-inline">
                 <div class="head-title-group">
                   <strong>연간 프로젝트 로드맵</strong>
-                  <span class="badge badge-info">6개월 분기점 리뷰 포함</span>
+                  <span class="badge badge-info">Q1~Q4 · 분기점 리뷰</span>
                 </div>
                 <div class="panel-head-actions">
                   <div class="month-nav">
@@ -281,24 +281,21 @@
                   </div>
                 </div>
               </div>
+              <div id="roadmapOwnerFilters" class="quick-chips rm-owner-bar"></div>
             </div>
             <div id="roadmapWrap" class="roadmap-scroll-wrap"></div>
+            <div id="roadmapMobileWrap" class="rm-mobile-wrap"></div>
           </div>
         </section>
 
-        <!-- 탭 5: 크리에이티브 · 파트 설정 (매니지먼트 직원 구분 양식 통일 + 시트 데이터 이식) -->
+        <!-- 탭 5: 크리에이티브 · 파트 설정 -->
         <section id="tab-team" class="hidden">
           <div class="panel">
             <div class="tab-sticky-head">
               <div class="panel-head-inline">
                 <div class="head-title-group">
                   <strong>크리에이티브 · 파트 설정</strong>
-                  <span class="badge badge-artist">디자인 / 영상 토글</span>
-                </div>
-                <div class="panel-head-actions">
-                  <button type="button" id="btnOpenSheetSyncModal" class="btn btn-primary btn-sm">구글 시트 실시간 연동</button>
-                  <button type="button" id="btnImportRealSheet" class="btn btn-sm">주간캘린더_2612 시트 데이터 가져오기</button>
-                  <button type="button" id="btnOpenSheetPasteModal" class="btn btn-sm">표 붙여넣기</button>
+                  <span id="teamScopeBadge" class="badge badge-artist">디자인 / 영상 설정</span>
                 </div>
               </div>
               <div class="staff-toolbar-bar">
@@ -306,9 +303,6 @@
                 <input id="teamStaffSearch" class="input staff-search-input" type="search" placeholder="이름 · 이메일 검색" />
               </div>
             </div>
-            <p class="settings-guide-text">
-              매니지먼트 스케줄 앱의 직원 명단(<code>app_settings/staff</code>)과 실시간 자동 연동됩니다. 직원을 매니지먼트 앱에서 추가하면 이 목록에도 즉시 반영되며, <strong>디자인</strong> 또는 <strong>영상</strong> 토글이 켜진 직원만 캘린더 담당자로 표시됩니다.
-            </p>
             <div id="creativeStaffToggleList" class="staff-group-wrap"></div>
           </div>
         </section>
@@ -370,8 +364,21 @@
         <div class="modal-grid-2">
           <div>
             <div class="field">
-              <label for="tfProject">담당자 · 프로젝트</label>
-              <select id="tfProject" class="select" required></select>
+              <label for="tfProjectTrigger">담당자 · 프로젝트</label>
+              <input type="hidden" id="tfProject" />
+              <div id="tfProjectPicker" class="proj-picker">
+                <button type="button" id="tfProjectTrigger" class="proj-picker-trigger" aria-expanded="false">
+                  <span id="tfProjectDisplay" class="proj-picker-display">프로젝트를 선택해 주세요</span>
+                  <span class="proj-picker-arrow" aria-hidden="true">▾</span>
+                </button>
+                <div id="tfProjectDropdown" class="proj-picker-dropdown hidden">
+                  <div class="proj-picker-search-row">
+                    <input type="search" id="tfProjectSearch" class="input proj-picker-search" placeholder="담당자 · 아티스트 · 프로젝트 검색" autocomplete="off" />
+                  </div>
+                  <div id="tfProjectOwnerChips" class="proj-picker-owner-chips"></div>
+                  <div id="tfProjectOptions" class="proj-picker-options"></div>
+                </div>
+              </div>
             </div>
             <div class="field-row-2">
               <div class="field">
@@ -409,11 +416,11 @@
               <strong>피드백 · 컨펌 기록</strong>
               <span id="tfCommentCount" class="badge badge-info">0</span>
             </div>
-            <div id="tfCommentList" class="comment-list"></div>
-            <div class="comment-input-row">
-              <input id="tfCommentInput" class="input" type="text" placeholder="수정 요청, 컨펌 피드백 입력 후 Enter" />
+            <div class="comment-input-row is-top">
+              <input id="tfCommentInput" class="input" type="text" placeholder="수정 요청 · 컨펌 피드백 입력 후 Enter" />
               <button type="button" id="btnAddTaskComment" class="btn btn-sm btn-primary">등록</button>
             </div>
+            <div id="tfCommentList" class="comment-list"></div>
           </div>
         </div>
 
@@ -702,47 +709,6 @@
     </div>
   </div>
 
-  <!-- 시트 복사·붙여넣기 일괄 가져오기 모달 -->
-  <div id="sheetImportModal" class="modal-backdrop hidden">
-    <div class="modal modal-wide" style="max-width:680px;">
-      <div class="sheet-handle"></div>
-      <div class="modal-head">
-        <div>
-          <h3 style="margin:0;">구글 시트 붙여넣기 일괄 가져오기</h3>
-          <p class="modal-sub">주간캘린더 탭(예: 주간캘린더_2701)의 표를 복사(Ctrl+C)해 아래에 붙여넣으면 담당자·프로젝트·일자별 업무를 자동 이식합니다.</p>
-        </div>
-        <button type="button" class="modal-close-icon" data-close="sheetImportModal" aria-label="닫기">×</button>
-      </div>
-      <form id="sheetImportForm">
-        <div class="field-row-2">
-          <div class="field">
-            <label for="siYearMonth">기준 연·월 (YYYY-MM)</label>
-            <input id="siYearMonth" class="input" type="month" required />
-          </div>
-          <div class="field">
-            <label for="siDefaultPart">기본 파트</label>
-            <select id="siDefaultPart" class="select">
-              <option value="design">디자인</option>
-              <option value="video">영상</option>
-            </select>
-          </div>
-        </div>
-        <div class="field">
-          <label for="siPasteText">시트 표 복사·붙여넣기 (TSV)</label>
-          <textarea id="siPasteText" class="textarea" rows="8" placeholder="구글 시트에서 날짜 행(1, 2, 3...)부터 담당자·프로젝트 행까지 드래그 복사 후 붙여넣으세요."></textarea>
-        </div>
-        <div id="siPreviewBox" class="si-preview-box hidden"></div>
-        <div class="modal-foot">
-          <button type="button" id="btnClearSiPaste" class="btn btn-sm">비우기</button>
-          <div class="modal-foot-right">
-            <button type="button" class="btn btn-sm" data-close="sheetImportModal">취소</button>
-            <button type="submit" id="btnCommitSiPaste" class="btn btn-primary btn-sm" disabled>일괄 이식</button>
-          </div>
-        </div>
-      </form>
-    </div>
-  </div>
-
   <!-- 커스텀 확인 다이얼로그 -->
   <div id="appDialogModal" class="modal-backdrop hidden">
     <div class="modal modal-app-dialog">
@@ -764,48 +730,6 @@
     </div>
   </div>
 
-  <!-- 구글 시트 전체 탭 실시간 동기화 모달 (Apps Script 웹앱 URL 방식) -->
-  <div id="sheetSyncModal" class="modal-backdrop hidden">
-    <div class="modal modal-wide" style="max-width:680px;">
-      <div class="sheet-handle"></div>
-      <div class="modal-head">
-        <div>
-          <h3 style="margin:0;">구글 시트 전체 탭 실시간 동기화</h3>
-          <p class="modal-sub">참고 시트(주간캘린더_2612, 2701, 2702, 2703, 2027상반기 등)의 모든 탭 데이터를 누락 없이 한 번에 불러옵니다.</p>
-        </div>
-        <button type="button" class="modal-close-icon" data-close="sheetSyncModal" aria-label="닫기">×</button>
-      </div>
-      <form id="sheetSyncForm">
-        <div class="field">
-          <label for="ssWebAppUrl">Apps Script 웹앱 배포 URL (1회만 등록)</label>
-          <div style="display:flex;gap:6px;">
-            <input id="ssWebAppUrl" class="input" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
-            <button type="button" id="btnSaveSyncUrl" class="btn btn-sm">URL 저장</button>
-          </div>
-          <div id="ssLastSyncInfo" style="font-size:11.5px;color:var(--muted);margin-top:4px;"></div>
-        </div>
-        <div class="sync-script-box">
-          <div class="sync-script-head">
-            <strong>1분 연동 가이드 (시트 전체 탭 자동 파싱 스크립트)</strong>
-            <button type="button" id="btnCopyCreativeScript" class="btn btn-sm">스크립트 복사</button>
-          </div>
-          <ol class="sync-guide-steps">
-            <li>구글 시트(<code>[MPMGMUSIC] 2027 Project Plan - Design</code>) 상단 메뉴에서 <strong>확장 프로그램 → Apps Script</strong>를 엽니다.</li>
-            <li>위 <strong>스크립트 복사</strong> 버튼으로 복사한 코드를 붙여넣고 저장(Ctrl+S)합니다.</li>
-            <li>우측 상단 <strong>배포 → 새 배포 → 유형: 웹 앱 → 액세스 권한: 모든 사용자</strong>로 배포한 뒤 생성된 URL을 위 칸에 넣고 <strong>지금 전체 탭 동기화</strong>를 누릅니다.</li>
-          </ol>
-        </div>
-        <div class="modal-foot">
-          <span style="font-size:11.5px;color:var(--muted);">동기화 시 기존 수동 수정분과 충돌 없이 시트 탭별 데이터를 병합합니다.</span>
-          <div class="modal-foot-right">
-            <button type="button" class="btn btn-sm" data-close="sheetSyncModal">닫기</button>
-            <button type="submit" id="btnRunLiveSheetSync" class="btn btn-primary btn-sm">지금 전체 탭 동기화</button>
-          </div>
-        </div>
-      </form>
-    </div>
-  </div>
-
   <!-- 데스크톱 리치 플로팅 호버 프리뷰 카드 -->
   <div id="ctHoverCard" class="ct-hover-card hidden" role="tooltip" aria-hidden="true"></div>
   <!-- [v10] 1-클릭 진행 상태 즉시 선택 팝오버 -->
@@ -813,6 +737,6 @@
 
   <div id="toastBanner" class="toast-banner" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/app.js?v=10"></script>
+  <script type="module" src="./js/app.js?v=11"></script>
 </body>
 </html>

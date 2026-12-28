@@ -8,10 +8,12 @@ import {
   TASK_STATUS_LIST,
   appRuntime,
   state,
-} from './firebase-state.js?v=10';
+} from './firebase-state.js?v=11';
 import {
   canEditCreativeBoard,
+  canConfirmCreativeTask,
   canManageCreativeTeam,
+  getCategoryTheme,
   esc,
   formatShortDate,
   formatShortTimestamp,
@@ -21,7 +23,7 @@ import {
   getTodayKstStr,
   shiftDateStr,
   showToast,
-} from './utils.js?v=10';
+} from './utils.js?v=11';
 import {
   deleteCreativeProject,
   deleteCreativeRequest,
@@ -33,12 +35,12 @@ import {
   saveCreativeTask,
   saveProjectWeeklyNote,
   saveRoadmapCell,
-} from './data-sync.js?v=10';
+} from './data-sync.js?v=11';
 import {
   getCreativeLeadEmails,
   getEmailByStaffName,
   sendCreativeInAppNotif,
-} from './notifications.js?v=10';
+} from './notifications.js?v=11';
 
 export function getTopOpenModal() {
   const openList = Array.from(document.querySelectorAll('.modal-backdrop:not(.hidden)'));
@@ -125,22 +127,157 @@ function renderTaskFormPills(canEdit) {
   }
 }
 
+function canModifyComment(comment, user) {
+  if (!user || !comment) return false;
+  if (canConfirmCreativeTask(user)) return true;
+  const userEmail = String(user.email || '').trim().toLowerCase();
+  const cmtEmail = String(comment.email || '').trim().toLowerCase();
+  if (userEmail && cmtEmail && userEmail === cmtEmail) return true;
+  if (!cmtEmail && user.name && comment.author && user.name === comment.author) return true;
+  return false;
+}
+
 function renderTaskComments(task) {
-  const list = Array.isArray(task?.comments) ? task.comments : [];
-  $('tfCommentCount').textContent = String(list.length);
-  if (list.length === 0) {
-    $('tfCommentList').innerHTML = '<div style="font-size:11.5px;color:var(--muted);text-align:center;padding:24px 8px;">등록된 피드백·컨펌 기록이 없습니다.</div>';
+  const listEl = $('tfCommentList');
+  if (!listEl) return;
+  const user = getEffectiveUser();
+  const rawList = Array.isArray(task?.comments) ? task.comments : [];
+  $('tfCommentCount').textContent = String(rawList.length);
+  if (rawList.length === 0) {
+    listEl.innerHTML = '<div style="font-size:11.5px;color:var(--muted);text-align:center;padding:24px 8px;">등록된 피드백·컨펌 기록이 없습니다.</div>';
     return;
   }
-  $('tfCommentList').innerHTML = list.map((c) => `
-    <div class="comment-bubble">
-      <div class="comment-meta">
-        <span>${esc(c.author || '')}</span>
-        <span>${esc(formatShortTimestamp(c.createdAtMs))}</span>
+
+  // 최신 댓글이 상단 입력창 바로 아래에 보이도록 역순 정렬 (원본 인덱스 유지)
+  const indexed = rawList
+    .map((c, origIdx) => ({ c, origIdx }))
+    .sort((a, b) => Number(b.c?.createdAtMs || 0) - Number(a.c?.createdAtMs || 0) || b.origIdx - a.origIdx);
+
+  listEl.innerHTML = indexed.map(({ c, origIdx }) => {
+    const canMod = canModifyComment(c, user);
+    const isEditing = canMod && appRuntime.editingCommentIdx === origIdx;
+    const editedTag = c.editedAtMs ? ' <span class="cmt-edited-tag">(수정됨)</span>' : '';
+
+    if (isEditing) {
+      return `
+        <div class="comment-bubble is-editing" data-cmt-idx="${origIdx}">
+          <div class="comment-meta">
+            <span>${esc(c.author || '')}</span>
+            <span>${esc(formatShortTimestamp(c.createdAtMs))}</span>
+          </div>
+          <textarea class="textarea cmt-edit-textarea" data-cmt-edit-input="${origIdx}" rows="2">${esc(c.text || '')}</textarea>
+          <div class="cmt-edit-actions">
+            <button type="button" class="btn btn-sm cmt-mini-btn" data-cmt-cancel-edit="1">취소</button>
+            <button type="button" class="btn btn-primary btn-sm cmt-mini-btn" data-cmt-save-edit="${origIdx}">저장</button>
+          </div>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="comment-bubble" data-cmt-idx="${origIdx}">
+        <div class="comment-meta">
+          <span class="cmt-author-wrap">${esc(c.author || '')}${editedTag}</span>
+          <span class="cmt-meta-right">
+            <span>${esc(formatShortTimestamp(c.createdAtMs))}</span>
+            ${canMod ? `
+              <button type="button" class="cmt-act-btn" data-cmt-edit="${origIdx}">수정</button>
+              <button type="button" class="cmt-act-btn is-danger" data-cmt-del="${origIdx}">삭제</button>
+            ` : ''}
+          </span>
+        </div>
+        <div class="comment-text">${esc(c.text || '')}</div>
       </div>
-      <div class="comment-text">${esc(c.text || '')}</div>
-    </div>
-  `).join('');
+    `;
+  }).join('');
+
+  if (appRuntime.editingCommentIdx >= 0) {
+    const editTa = listEl.querySelector(`[data-cmt-edit-input="${appRuntime.editingCommentIdx}"]`);
+    if (editTa) {
+      editTa.focus();
+      editTa.setSelectionRange(editTa.value.length, editTa.value.length);
+    }
+  }
+}
+
+// [v11] 담당자 · 프로젝트 검색형 피커 렌더러
+function closeProjectPickerDropdown() {
+  $('tfProjectDropdown')?.classList.add('hidden');
+  $('tfProjectTrigger')?.setAttribute('aria-expanded', 'false');
+}
+
+function updateSelectedProjectDisplay(projId) {
+  const hiddenInp = $('tfProject');
+  const disp = $('tfProjectDisplay');
+  const proj = state.projects.find((p) => p.id === projId) || state.projects[0] || null;
+  if (hiddenInp) hiddenInp.value = proj?.id || '';
+  if (!disp) return;
+  if (!proj) {
+    disp.innerHTML = '<span style="color:var(--muted);">등록된 프로젝트가 없습니다</span>';
+    return;
+  }
+  const theme = getCategoryTheme(proj.category);
+  const partCls = proj.part === 'video' ? 'badge-video' : 'badge-design';
+  const partLbl = proj.part === 'video' ? '영상' : '디자인';
+  disp.innerHTML = `
+    <span class="pp-dot" style="background:${theme.accent};"></span>
+    <span class="pp-owner">${esc(proj.assignee)}</span>
+    <span class="badge ${partCls}" style="height:17px;padding:0 5px;font-size:10px;">${partLbl}</span>
+    <span class="pp-title">[${esc(proj.category)}] ${esc(proj.title)}</span>
+  `;
+}
+
+function renderProjectPickerList() {
+  const chipsEl = $('tfProjectOwnerChips');
+  const optsEl = $('tfProjectOptions');
+  if (!chipsEl || !optsEl) return;
+
+  const selectedId = $('tfProject')?.value || '';
+  const owners = Array.from(new Set((state.projects || []).map((p) => p.assignee).filter(Boolean)));
+  const curOwner = appRuntime.projectPickerOwner || 'all';
+  const q = String(appRuntime.projectPickerQuery || '').trim().toLowerCase();
+
+  chipsEl.innerHTML = `
+    <button type="button" class="pp-owner-chip ${curOwner === 'all' ? 'active' : ''}" data-pp-owner="all">전체 (${state.projects.length})</button>
+    ${owners.map((nm) => {
+      const cnt = state.projects.filter((p) => p.assignee === nm).length;
+      return `<button type="button" class="pp-owner-chip ${curOwner === nm ? 'active' : ''}" data-pp-owner="${esc(nm)}">${esc(nm)} (${cnt})</button>`;
+    }).join('')}
+  `;
+
+  const filtered = (state.projects || []).filter((p) => {
+    if (curOwner !== 'all' && p.assignee !== curOwner) return false;
+    if (q) {
+      const hay = `${p.assignee || ''} ${p.category || ''} ${p.title || ''} ${p.part === 'video' ? '영상' : '디자인'}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  if (filtered.length === 0) {
+    optsEl.innerHTML = '<div class="pp-empty">일치하는 프로젝트가 없습니다.</div>';
+    return;
+  }
+
+  optsEl.innerHTML = filtered.map((p) => {
+    const theme = getCategoryTheme(p.category);
+    const isSel = p.id === selectedId;
+    const partCls = p.part === 'video' ? 'badge-video' : 'badge-design';
+    const partLbl = p.part === 'video' ? '영상' : '디자인';
+    return `
+      <button type="button" class="pp-opt-item ${isSel ? 'is-selected' : ''}" data-pp-select="${esc(p.id)}" style="--accent:${theme.accent};--row-bg:${theme.bg};">
+        <span class="pp-dot" style="background:${theme.accent};"></span>
+        <span class="pp-opt-main">
+          <span class="pp-opt-top">
+            <strong class="pp-opt-cat">[${esc(p.category)}]</strong>
+            <span class="pp-opt-title">${esc(p.title)}</span>
+          </span>
+          <span class="pp-opt-sub">${esc(p.assignee)} · <span class="badge ${partCls}" style="height:15px;padding:0 4px;font-size:9.5px;">${partLbl}</span></span>
+        </span>
+        ${isSel ? '<span class="pp-opt-check">✓</span>' : ''}
+      </button>
+    `;
+  }).join('');
 }
 
 export function openTaskModal(taskId = '', preset = {}) {
@@ -149,10 +286,11 @@ export function openTaskModal(taskId = '', preset = {}) {
   const canEdit = canEditCreativeBoard(user);
   const existing = taskId ? state.tasks.find((t) => t.id === taskId) : null;
 
-  const projSel = $('tfProject');
-  projSel.innerHTML = state.projects.map((p) => `
-    <option value="${esc(p.id)}">[${esc(p.assignee)}] ${esc(p.category)} · ${esc(p.title)}</option>
-  `).join('');
+  appRuntime.editingCommentIdx = -1;
+  appRuntime.projectPickerQuery = '';
+  const initialProjId = existing?.projectId || preset.projectId || (state.projects.find((p) => p.assignee === user.name)?.id || state.projects[0]?.id || '');
+  const initialProj = state.projects.find((p) => p.id === initialProjId);
+  appRuntime.projectPickerOwner = initialProj?.assignee || 'all';
 
   $('tfId').value = existing?.id || '';
   $('taskModalHeading').textContent = existing ? '작업 상세 · 수정' : '새 작업 등록';
@@ -160,7 +298,11 @@ export function openTaskModal(taskId = '', preset = {}) {
     ? `${existing.assignee || ''} · 마지막 수정 ${formatShortTimestamp(existing.updatedAtMs || existing.createdAtMs)}`
     : '타임라인에 새 제작 업무를 추가합니다.';
 
-  projSel.value = existing?.projectId || preset.projectId || (state.projects[0]?.id || '');
+  updateSelectedProjectDisplay(initialProjId);
+  closeProjectPickerDropdown();
+  if ($('tfProjectSearch')) $('tfProjectSearch').value = '';
+  if ($('tfProjectTrigger')) $('tfProjectTrigger').disabled = !canEdit;
+
   $('tfDate').value = existing?.date || preset.date || getTodayKstStr();
   $('tfDueDate').value = existing?.dueDate || '';
   $('tfText').value = existing?.text || '';
@@ -171,9 +313,8 @@ export function openTaskModal(taskId = '', preset = {}) {
   renderTaskFormPills(canEdit);
   renderTaskComments(existing);
 
-  // 타팀 열람자는 필드 읽기 전용 + 댓글 피드백만 허용
-  [projSel, $('tfDate'), $('tfDueDate'), $('tfText'), $('tfIsDeadline')].forEach((el) => {
-    el.disabled = !canEdit;
+  [$('tfDate'), $('tfDueDate'), $('tfText'), $('tfIsDeadline')].forEach((el) => {
+    if (el) el.disabled = !canEdit;
   });
   $('btnSaveTask').classList.toggle('hidden', !canEdit);
   $('btnDeleteTask').classList.toggle('hidden', !(canEdit && existing));
@@ -394,6 +535,119 @@ export function bindModalEvents() {
   $('btnAddTaskComment')?.addEventListener('click', submitComment);
   $('tfCommentInput')?.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); submitComment(); }
+  });
+
+  // [v11] 피드백 댓글 수정 / 삭제 핸들러
+  const saveEditedComment = async (origIdx) => {
+    const taskId = $('tfId')?.value;
+    const task = state.tasks.find((t) => t.id === taskId);
+    const user = getEffectiveUser();
+    if (!task || !Array.isArray(task.comments) || !task.comments[origIdx]) return;
+    if (!canModifyComment(task.comments[origIdx], user)) return;
+
+    const inp = $('tfCommentList')?.querySelector(`[data-cmt-edit-input="${origIdx}"]`);
+    const nextText = String(inp?.value || '').trim();
+    if (!nextText) {
+      showToast('내용을 입력해 주세요.', 'warn');
+      return;
+    }
+    const nextComments = task.comments.map((c, idx) =>
+      idx === origIdx ? { ...c, text: nextText, editedAtMs: Date.now() } : c
+    );
+    appRuntime.editingCommentIdx = -1;
+    await saveCreativeTask(taskId, { comments: nextComments });
+    renderTaskComments({ ...task, comments: nextComments });
+    showToast('피드백이 수정되었습니다.');
+  };
+
+  $('tfCommentList')?.addEventListener('click', async (e) => {
+    const editBtn = e.target.closest('[data-cmt-edit]');
+    if (editBtn) {
+      const idx = Number(editBtn.dataset.cmtEdit);
+      const task = state.tasks.find((t) => t.id === $('tfId')?.value);
+      if (!task || !canModifyComment(task.comments?.[idx], getEffectiveUser())) return;
+      appRuntime.editingCommentIdx = idx;
+      renderTaskComments(task);
+      return;
+    }
+    if (e.target.closest('[data-cmt-cancel-edit]')) {
+      appRuntime.editingCommentIdx = -1;
+      const task = state.tasks.find((t) => t.id === $('tfId')?.value);
+      renderTaskComments(task);
+      return;
+    }
+    const saveBtn = e.target.closest('[data-cmt-save-edit]');
+    if (saveBtn) {
+      await saveEditedComment(Number(saveBtn.dataset.cmtSaveEdit));
+      return;
+    }
+    const delBtn = e.target.closest('[data-cmt-del]');
+    if (delBtn) {
+      const idx = Number(delBtn.dataset.cmtDel);
+      const taskId = $('tfId')?.value;
+      const task = state.tasks.find((t) => t.id === taskId);
+      if (!task || !Array.isArray(task.comments) || !task.comments[idx]) return;
+      if (!canModifyComment(task.comments[idx], getEffectiveUser())) return;
+      const ok = await showAppConfirm('이 피드백 기록을 삭제할까요?', { okText: '삭제', danger: true });
+      if (!ok) return;
+      const nextComments = task.comments.filter((_, i) => i !== idx);
+      appRuntime.editingCommentIdx = -1;
+      await saveCreativeTask(taskId, { comments: nextComments });
+      renderTaskComments({ ...task, comments: nextComments });
+      showToast('피드백이 삭제되었습니다.');
+    }
+  });
+
+  $('tfCommentList')?.addEventListener('keydown', async (e) => {
+    const ta = e.target.closest('[data-cmt-edit-input]');
+    if (!ta) return;
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      appRuntime.editingCommentIdx = -1;
+      const task = state.tasks.find((t) => t.id === $('tfId')?.value);
+      renderTaskComments(task);
+    } else if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      await saveEditedComment(Number(ta.dataset.cmtEditInput));
+    }
+  });
+
+  // [v11] 담당자 · 프로젝트 검색형 피커 이벤트
+  $('tfProjectTrigger')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const dd = $('tfProjectDropdown');
+    if (!dd || $('tfProjectTrigger')?.disabled) return;
+    const willOpen = dd.classList.contains('hidden');
+    if (willOpen) {
+      renderProjectPickerList();
+      dd.classList.remove('hidden');
+      $('tfProjectTrigger')?.setAttribute('aria-expanded', 'true');
+      $('tfProjectSearch')?.focus();
+    } else {
+      closeProjectPickerDropdown();
+    }
+  });
+  $('tfProjectSearch')?.addEventListener('input', (e) => {
+    appRuntime.projectPickerQuery = e.target.value;
+    if (e.target.value.trim()) appRuntime.projectPickerOwner = 'all';
+    renderProjectPickerList();
+  });
+  $('tfProjectOwnerChips')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-pp-owner]');
+    if (!btn) return;
+    appRuntime.projectPickerOwner = btn.dataset.ppOwner || 'all';
+    renderProjectPickerList();
+  });
+  $('tfProjectOptions')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-pp-select]');
+    if (!btn) return;
+    updateSelectedProjectDisplay(btn.dataset.ppSelect);
+    closeProjectPickerDropdown();
+  });
+  $('taskModal')?.addEventListener('click', (e) => {
+    if (!e.target.closest('#tfProjectPicker')) {
+      closeProjectPickerDropdown();
+    }
   });
 
   // 프로젝트 저장 / 삭제
