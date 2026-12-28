@@ -3,11 +3,12 @@ import {
   $,
   CREATIVE_CATEGORIES,
   CREATIVE_TAGS,
+  QUICK_TASK_KEYWORDS,
   LEAVE_PRESETS,
   TASK_STATUS_LIST,
   appRuntime,
   state,
-} from './firebase-state.js?v=9';
+} from './firebase-state.js?v=10';
 import {
   canEditCreativeBoard,
   canManageCreativeTeam,
@@ -16,10 +17,11 @@ import {
   formatShortTimestamp,
   getCreativeMembers,
   getEffectiveUser,
+  getStatusMeta,
   getTodayKstStr,
   shiftDateStr,
   showToast,
-} from './utils.js?v=9';
+} from './utils.js?v=10';
 import {
   deleteCreativeProject,
   deleteCreativeRequest,
@@ -31,12 +33,12 @@ import {
   saveCreativeTask,
   saveProjectWeeklyNote,
   saveRoadmapCell,
-} from './data-sync.js?v=9';
+} from './data-sync.js?v=10';
 import {
   getCreativeLeadEmails,
   getEmailByStaffName,
   sendCreativeInAppNotif,
-} from './notifications.js?v=9';
+} from './notifications.js?v=10';
 
 export function getTopOpenModal() {
   const openList = Array.from(document.querySelectorAll('.modal-backdrop:not(.hidden)'));
@@ -44,6 +46,7 @@ export function getTopOpenModal() {
 }
 
 export function openModal(id) {
+  closeStatusPopover();
   const el = $(id);
   if (!el || !el.classList.contains('hidden')) return;
   el.classList.remove('hidden');
@@ -112,6 +115,14 @@ function renderTaskFormPills(canEdit) {
   $('tfTagPills').innerHTML = CREATIVE_TAGS.map((tg) => `
     <button type="button" class="pick-pill ${tagSet.has(tg) ? 'active' : ''}" data-pick-tag="${esc(tg)}" ${canEdit ? '' : 'disabled'}>${esc(tg)}</button>
   `).join('');
+
+  const kwEl = $('tfQuickKeywords');
+  if (kwEl) {
+    kwEl.classList.toggle('hidden', !canEdit);
+    kwEl.innerHTML = canEdit
+      ? QUICK_TASK_KEYWORDS.map((kw) => `<button type="button" class="quick-kw-chip" data-modal-kw="${esc(kw.text)}" data-modal-kw-status="${esc(kw.status)}">+ ${esc(kw.text)}</button>`).join('')
+      : '';
+  }
 }
 
 function renderTaskComments(task) {
@@ -483,4 +494,124 @@ export function bindModalEvents() {
     await saveQuickDay($('qdText').value);
   });
   $('btnClearQuickDay')?.addEventListener('click', () => saveQuickDay(''));
+
+  // [v10] 작업 모달 내 반복 키워드 원탭 입력 칩
+  $('tfQuickKeywords')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-modal-kw]');
+    if (!btn) return;
+    const kw = btn.dataset.modalKw || '';
+    const sugStatus = btn.dataset.modalKwStatus || '';
+    const ta = $('tfText');
+    if (ta && kw) {
+      const cur = ta.value.trim();
+      ta.value = cur ? (cur.includes(kw) ? cur : `${cur} ${kw}`) : kw;
+      ta.focus();
+    }
+    if (sugStatus && !$('tfId')?.value) {
+      appRuntime.taskFormStatus = sugStatus;
+      renderTaskFormPills(true);
+    }
+  });
+
+  // [v10] 전역 진행 상태 즉시 선택 팝오버 클릭 & 외부 닫기
+  $('ctStatusPopover')?.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    const pick = e.target.closest('[data-sp-pick]');
+    if (!pick || !activePopoverTaskId) return;
+    const tid = activePopoverTaskId;
+    const nextStatus = pick.dataset.spPick;
+    closeStatusPopover();
+    await applyTaskStatusChange(tid, nextStatus);
+  });
+}
+
+// =========================================================
+// [v10] 공용 1-클릭 진행 상태 즉시 선택 팝오버 & 원탭 완료 전환
+// =========================================================
+let activePopoverTaskId = '';
+let activePopoverAnchor = null;
+
+export function closeStatusPopover() {
+  const pop = $('ctStatusPopover');
+  if (pop) {
+    pop.classList.add('hidden');
+    pop.innerHTML = '';
+  }
+  activePopoverTaskId = '';
+  activePopoverAnchor = null;
+}
+
+export async function applyTaskStatusChange(taskId, nextStatus) {
+  const user = getEffectiveUser();
+  if (!canEditCreativeBoard(user)) return;
+  const task = state.tasks.find((x) => x.id === taskId);
+  if (!task || !nextStatus) return;
+  if (task.status === nextStatus) return;
+
+  await saveCreativeTask(taskId, { status: nextStatus });
+  const stMeta = getStatusMeta(nextStatus);
+  showToast(`상태 변경: ${stMeta.label}`);
+
+  if (nextStatus === 'confirm' || nextStatus === 'revision') {
+    const actorEmail = user?.email?.toLowerCase() || '';
+    const targets = nextStatus === 'confirm'
+      ? getCreativeLeadEmails(actorEmail)
+      : [getEmailByStaffName(task.assignee, actorEmail)].filter(Boolean);
+    if (targets.length > 0) {
+      sendCreativeInAppNotif({
+        emails: targets,
+        title: nextStatus === 'confirm' ? '컨펌 대기 요청' : '수정 요청',
+        body: `[${task.category || ''}] ${task.text} (${user?.name || ''} 변경)`,
+        tag: `st-${nextStatus}-${task.id}`,
+        taskId: task.id,
+      });
+    }
+  }
+}
+
+export function openStatusPopover(anchorEl, taskId) {
+  const user = getEffectiveUser();
+  if (!anchorEl || !taskId || !canEditCreativeBoard(user)) return;
+  const pop = $('ctStatusPopover');
+  if (!pop) return;
+
+  if (!pop.classList.contains('hidden') && activePopoverTaskId === taskId && activePopoverAnchor === anchorEl) {
+    closeStatusPopover();
+    return;
+  }
+
+  const task = state.tasks.find((x) => x.id === taskId);
+  if (!task) return;
+  activePopoverTaskId = taskId;
+  activePopoverAnchor = anchorEl;
+
+  pop.innerHTML = `
+    <div class="ct-sp-head">진행 상태 변경</div>
+    <div class="ct-sp-list">
+      ${TASK_STATUS_LIST.map((s) => `
+        <button type="button" class="ct-sp-item ${s.cls} ${task.status === s.key ? 'is-current' : ''}" data-sp-pick="${esc(s.key)}">
+          <span class="ct-sp-dot ${s.cls}"></span>
+          <span class="ct-sp-label">${esc(s.label)}</span>
+          ${task.status === s.key ? '<span class="ct-sp-check">✓</span>' : ''}
+        </button>
+      `).join('')}
+    </div>
+  `;
+  pop.classList.remove('hidden');
+
+  const rect = anchorEl.getBoundingClientRect();
+  const pw = pop.offsetWidth || 148;
+  const ph = pop.offsetHeight || 220;
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+
+  let left = rect.left;
+  if (left + pw > vw - 10) left = Math.max(10, rect.right - pw);
+  if (left < 10) left = 10;
+
+  let top = rect.bottom + 6;
+  if (top + ph > vh - 12) top = Math.max(10, rect.top - ph - 6);
+
+  pop.style.left = `${Math.round(left)}px`;
+  pop.style.top = `${Math.round(top)}px`;
 }

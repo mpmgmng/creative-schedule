@@ -9,7 +9,7 @@ import {
   THEME_MOON_SVG,
   THEME_SUN_SVG,
   state,
-} from './firebase-state.js?v=9';
+} from './firebase-state.js?v=10';
 
 export function esc(str) {
   return String(str ?? '')

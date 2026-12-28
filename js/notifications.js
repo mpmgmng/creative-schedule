@@ -9,7 +9,7 @@ import {
   onSnapshot,
   setDoc,
   state,
-} from './firebase-state.js?v=9';
+} from './firebase-state.js?v=10';
 import {
   canAccessCreativeWorkTabs,
   canConfirmCreativeTask,
@@ -28,8 +28,8 @@ import {
   safeDocId,
   shiftDateStr,
   showToast,
-} from './utils.js?v=9';
-import { closeModal, openModal, openTaskModal, showAppConfirm } from './modals.js?v=9';
+} from './utils.js?v=10';
+import { closeModal, openModal, openTaskModal, showAppConfirm } from './modals.js?v=10';
 
 const NOTIF_DOCK_COLLAPSED_KEY = 'mpmg_creative_notif_dock_collapsed_v1';
 const DAILY_BRIEFING_KEY_PREFIX = 'mpmg_creative_10am_briefing_v1_';
@@ -860,8 +860,21 @@ function bindContainer(el) {
       }
       const tid = oBtn.dataset.notifTask;
       if (!$('notifModal')?.classList.contains('hidden')) closeModal('notifModal');
-      if (tid && state.tasks.some((x) => x.id === tid)) {
-        openTaskModal(tid);
+      if (tid) {
+        if (state.tasks.some((x) => x.id === tid)) {
+          openTaskModal(tid);
+        } else {
+          try {
+            const snap = await getDoc(doc(db, 'creative_tasks', tid));
+            if (snap.exists()) {
+              const fetched = { id: snap.id, ...snap.data() };
+              state.tasks = [...state.tasks, fetched];
+              openTaskModal(tid);
+            } else {
+              showToast('삭제되었거나 매니지먼트 스케줄 알림입니다.', 'warn');
+            }
+          } catch (_) {}
+        }
       }
     }
   });

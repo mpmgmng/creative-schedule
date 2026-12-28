@@ -6,6 +6,7 @@ import {
   db,
   deleteDoc,
   doc,
+  limit,
   onSnapshot,
   orderBy,
   query,
@@ -15,7 +16,7 @@ import {
   updateDoc,
   where,
   writeBatch,
-} from './firebase-state.js?v=9';
+} from './firebase-state.js?v=10';
 import {
   getCreativeMembers,
   canAccessCreativeWorkTabs,
@@ -25,8 +26,8 @@ import {
   getTodayKstStr,
   shiftDateStr,
   showToast,
-} from './utils.js?v=9';
-import { maybeTrigger10AmCreativeBriefing, startCreativeNotifListener, stopCreativeNotifListener } from './notifications.js?v=9';
+} from './utils.js?v=10';
+import { maybeTrigger10AmCreativeBriefing, startCreativeNotifListener, stopCreativeNotifListener } from './notifications.js?v=10';
 
 let renderCallback = null;
 let renderFrame = 0;
@@ -81,8 +82,9 @@ export async function checkForAppUpdate(force = false) {
 }
 
 export function subscribeCreativeTasksWindow(centerDate) {
-  const startStr = shiftDateStr(centerDate, -100);
-  const endStr = shiftDateStr(centerDate, 160);
+  // [v10] 무료 서버 읽기 최적화: 기본 5.5개월(-45일~+120일) 슬라이딩 창 구독 (날짜 이동 시 자동 확장)
+  const startStr = shiftDateStr(centerDate, -45);
+  const endStr = shiftDateStr(centerDate, 120);
   if (
     state.taskUnsub &&
     state.subscribedRange.start &&
@@ -180,7 +182,7 @@ export function ensureCreativeRequestsSubscribed() {
   const eff = getEffectiveUser();
   if (!isAdminRole(real?.role) && !canAccessCreativeWorkTabs(eff) && !canAccessCreativeWorkTabs(real)) return;
   state.requestsUnsub = onSnapshot(
-    query(collection(db, 'creative_requests'), orderBy('createdAtMs', 'desc')),
+    query(collection(db, 'creative_requests'), orderBy('createdAtMs', 'desc'), limit(120)),
     (snap) => {
       state.requests = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
       scheduleRender();
@@ -194,6 +196,7 @@ export function ensureCreativeRoadmapSubscribed() {
   state.roadmapUnsub = onSnapshot(doc(db, 'app_settings', 'creative_roadmap'), (snap) => {
     const data = snap.exists() ? snap.data() : {};
     state.roadmapByYear = data.byYear && typeof data.byYear === 'object' ? data.byYear : {};
+    state.roadmapLoaded = true;
     scheduleRender();
   });
 }
@@ -222,6 +225,7 @@ export function stopRealtimeListeners() {
   state.subscribedRange = { start: '', end: '' };
   state.staffLoaded = false;
   state.tasksLoaded = false;
+  state.roadmapLoaded = false;
 
   // [v3.4] 로그아웃→재로그인 시 새로고침과 100% 동일한 초기 상태 보장 (매니지먼트 v68 통일)
   const todayStr = getTodayKstStr();
@@ -243,7 +247,7 @@ export function stopRealtimeListeners() {
   state.activeTab = 'timeline';
   state.rangeMode = '2w';
   state.viewDensity = 'compact';
-  state.mobileViewMode = 'project';
+  state.mobileViewMode = 'day';
   state.anchorDate = todayStr;
   state.mobileSelectedDate = todayStr;
   state.roadmapYear = Number(todayStr.slice(0, 4)) + (todayStr.slice(5, 7) === '12' ? 1 : 0);

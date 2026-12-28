@@ -1871,3 +1871,453 @@ body.is-grab-panning {
   font-weight: 800;
   border-radius: 6px;
 }
+
+/* =========================================================
+   [v10] PC 단일 스크롤 뷰포트 잠금 · 폴더블(>=768px) 표 지원 ·
+         상태 즉시 팝오버 · 원탭 완료 · 모바일 아코디언/미니주간바/1줄 빠른 입력
+   ========================================================= */
+/* 1. PC 프로젝트 캘린더 단일 스크롤 잠금 (바깥 .main 이중 스크롤 제거) */
+@media (min-width: 961px) {
+  #appScreen > .app-workspace > .main.is-timeline-locked {
+    overflow-y: hidden;
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 0;
+  }
+  #appScreen > .app-workspace > .main.is-timeline-locked > #tab-timeline {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  #appScreen > .app-workspace > .main.is-timeline-locked .timeline-panel {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 0;
+    overflow: hidden;
+  }
+  #appScreen > .app-workspace > .main.is-timeline-locked #timelineStickyBar,
+  #appScreen > .app-workspace > .main.is-timeline-locked #creativePulseBar {
+    flex-shrink: 0;
+  }
+  #appScreen > .app-workspace > .main.is-timeline-locked .timeline-shell {
+    flex: 1 1 auto;
+    min-height: 0;
+    align-items: stretch;
+  }
+  #appScreen > .app-workspace > .main.is-timeline-locked .part-filter-rail {
+    position: static;
+    top: auto;
+    align-self: flex-start;
+  }
+  #appScreen > .app-workspace > .main.is-timeline-locked .ct-scroll-wrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    height: 100%;
+    overflow: auto;
+  }
+}
+
+/* 2. 폴더블 펼친 화면 / 태블릿 (768px ~ 960px): 가로 달력 표 자동 표시 + 상단 파트 스위치 활용 */
+@media (min-width: 768px) and (max-width: 960px) {
+  .timeline-shell {
+    display: flex !important;
+  }
+  .part-filter-rail {
+    display: none !important;
+  }
+  .timeline-shell > .ct-scroll-wrap {
+    display: block !important;
+    overflow: auto;
+    max-height: calc(100dvh - 280px);
+    min-height: 300px;
+  }
+  .mobile-timeline-wrap {
+    display: none !important;
+  }
+  .mobile-view-seg {
+    display: none !important;
+  }
+  [data-density] {
+    display: inline-flex !important;
+  }
+  .pc-accordion-chip {
+    display: inline-flex !important;
+  }
+}
+@media (max-width: 767px) {
+  .timeline-shell {
+    display: none !important;
+  }
+  .mobile-timeline-wrap {
+    display: flex !important;
+    flex-direction: column;
+    gap: 10px;
+  }
+}
+
+/* 3. PC 상세 뷰 빈 셀 1클릭 바로 입력 힌트 */
+.ct-table:not(.is-compact) .ct-task-cell {
+  cursor: text;
+}
+.ct-table:not(.is-compact) .ct-task-cell .ct-task-chip {
+  cursor: pointer;
+}
+
+/* 4. 1-클릭 진행 상태 즉시 선택 팝오버 (#ctStatusPopover) & 원탭 완료(✓) 버튼 */
+.ct-task-top-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.ct-done-quick-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid #cbd5e1;
+  background: var(--surface);
+  color: #94a3b8;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.14s, border-color 0.14s, color 0.14s, transform 0.1s;
+}
+.ct-done-quick-btn:hover {
+  border-color: var(--ok);
+  color: var(--ok);
+  background: var(--ok-bg);
+}
+.ct-done-quick-btn.is-done {
+  background: var(--ok);
+  border-color: var(--ok);
+  color: #ffffff;
+}
+.ct-done-quick-btn:active {
+  transform: scale(0.92);
+}
+
+.ct-status-popover {
+  position: fixed;
+  z-index: 220;
+  width: 156px;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.98);
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.22);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.ct-sp-head {
+  padding: 2px 6px 5px;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border-subtle);
+  margin-bottom: 4px;
+}
+.ct-sp-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ct-sp-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.12s;
+}
+.ct-sp-item:hover {
+  background: var(--surface-3);
+}
+.ct-sp-item.is-current {
+  background: var(--brand-mpmg-soft);
+  color: var(--brand-mpmg);
+  font-weight: 800;
+}
+.ct-sp-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.ct-sp-dot.st-plan { background: #64748b; }
+.ct-sp-dot.st-working { background: #2563eb; }
+.ct-sp-dot.st-shared { background: #7c3aed; }
+.ct-sp-dot.st-confirm { background: #d97706; }
+.ct-sp-dot.st-revision { background: #dc2626; }
+.ct-sp-dot.st-order { background: #0d9488; }
+.ct-sp-dot.st-done { background: #16a34a; }
+.ct-sp-label {
+  flex: 1 1 auto;
+}
+.ct-sp-check {
+  font-size: 12px;
+  font-weight: 900;
+  color: var(--primary);
+}
+
+/* 5. 모바일 프로젝트별 아코디언 + 미니 5일 주간 바 + 1줄 빠른 입력 + 반복 키워드 칩 */
+.m-acc-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 2px 4px;
+}
+.m-acc-toolbar-info {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.m-acc-toggle-all {
+  height: 28px !important;
+  padding: 0 10px !important;
+  font-size: 11.5px !important;
+}
+.m-acc-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.m-acc-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: #eef2ff;
+  color: var(--text);
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color 0.14s, border-color 0.14s;
+}
+.m-acc-group.is-me > .m-acc-head {
+  border-left: 4px solid var(--primary);
+}
+.m-acc-head-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.m-acc-name {
+  font-size: 13.5px;
+  font-weight: 900;
+  color: var(--text);
+}
+.m-acc-hint {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.m-acc-body {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+/* 프로젝트 카드 상단 월~금 5칸 미니 주간 타임라인 바 */
+.m-po-mini-week {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  padding: 7px 10px;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.m-mw-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 4px 2px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-family: inherit;
+  cursor: pointer;
+}
+.m-mw-cell.is-today {
+  border-color: var(--primary);
+  background: #eff6ff;
+  color: var(--primary);
+}
+.m-mw-cell.has-items {
+  color: var(--text);
+}
+.m-mw-cell.is-deadline {
+  border-color: rgba(220, 38, 38, 0.45);
+}
+.m-mw-dow {
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+.m-mw-dow em {
+  font-style: normal;
+  font-weight: 800;
+  margin-left: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.m-mw-dots {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2.5px;
+  height: 9px;
+}
+.m-mw-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.m-mw-dot.st-plan { background: #64748b; }
+.m-mw-dot.st-working { background: #2563eb; }
+.m-mw-dot.st-shared { background: #7c3aed; }
+.m-mw-dot.st-confirm { background: #d97706; }
+.m-mw-dot.st-revision { background: #dc2626; }
+.m-mw-dot.st-order { background: #0d9488; }
+.m-mw-dot.st-done { background: #16a34a; }
+.m-mw-star {
+  font-style: normal;
+  font-size: 9px;
+  font-weight: 900;
+  color: var(--danger);
+  line-height: 1;
+}
+.m-mw-empty {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: rgba(148, 163, 184, 0.3);
+}
+.m-po-task-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.m-po-task-item.is-done .m-po-task-txt {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+
+/* 1줄 빠른 입력 바 & 반복 키워드 원탭 칩 */
+.m-quick-add-form {
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.m-day-quick-add {
+  padding: 9px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.m-day-qa-top {
+  display: flex;
+}
+.m-day-qa-proj {
+  min-height: 34px !important;
+  height: 34px !important;
+  padding: 4px 10px !important;
+  font-size: 13px !important;
+}
+.m-qa-input-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.m-qa-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 36px !important;
+  height: 36px !important;
+  padding: 6px 10px !important;
+  font-size: 14px !important;
+}
+.m-qa-submit {
+  flex-shrink: 0;
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 12px !important;
+}
+.quick-kw-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin-top: 5px;
+}
+.m-quick-add-form .quick-kw-row,
+.m-day-quick-add .quick-kw-row {
+  margin-top: 0;
+}
+.quick-kw-row::-webkit-scrollbar { display: none; }
+.quick-kw-chip {
+  flex-shrink: 0;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.13s, color 0.13s, border-color 0.13s;
+}
+.quick-kw-chip:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: #eff6ff;
+}
+@media (max-width: 960px) {
+  .m-qa-input,
+  .m-day-qa-proj {
+    font-size: 16px !important;
+  }
+  .m-qa-input::placeholder {
+    font-size: 13.5px;
+  }
+}

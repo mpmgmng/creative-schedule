@@ -15,7 +15,7 @@ import {
   signOut,
   state,
   updatePassword,
-} from './firebase-state.js?v=9';
+} from './firebase-state.js?v=10';
 import {
   applyThemeMode,
   canAccessCreativeWorkTabs,
@@ -35,7 +35,7 @@ import {
   scrollMainToTop,
   shiftDateStr,
   showToast,
-} from './utils.js?v=9';
+} from './utils.js?v=10';
 import {
   checkForAppUpdate,
   ensureCreativeRequestsSubscribed,
@@ -44,7 +44,7 @@ import {
   setRenderCallback,
   startRealtimeListeners,
   stopRealtimeListeners,
-} from './data-sync.js?v=9';
+} from './data-sync.js?v=10';
 import {
   initNotifications,
   renderNotifSurfaces,
@@ -52,25 +52,26 @@ import {
   startCreativeNotifListener,
   updateNotifBadgeUI,
   updateReleaseBadgeUI,
-} from './notifications.js?v=9';
-import { bindTimelineEvents, hideHoverCard, renderTimelineTab } from './views-timeline.js?v=9';
+} from './notifications.js?v=10';
+import { bindTimelineEvents, hideHoverCard, renderTimelineTab } from './views-timeline.js?v=10';
 import {
   bindBoardsEvents,
   renderMyTasksTab,
   renderRequestsTab,
   renderRoadmapTab,
   renderTeamSettingsTab,
-} from './views-boards.js?v=9';
+} from './views-boards.js?v=10';
 import {
   bindModalEvents,
   closeModal,
+  closeStatusPopover,
   getTopOpenModal,
   openModal,
   openProjectModal,
   openRequestModal,
   openTaskModal,
   showAppConfirm,
-} from './modals.js?v=9';
+} from './modals.js?v=10';
 
 // =========================================================
 // 앱 셸 & 탭 렌더링
@@ -257,6 +258,8 @@ function renderAppShell() {
   ['timeline', 'mytasks', 'requests', 'roadmap', 'team'].forEach((t) => {
     $(`tab-${t}`)?.classList.toggle('hidden', state.activeTab !== t);
   });
+  // [v10] PC 프로젝트 캘린더 단일 스크롤 잠금 (바깥 .main 이중 스크롤 완전 제거)
+  getMainScrollEl()?.classList.toggle('is-timeline-locked', state.activeTab === 'timeline');
 
   const openReqCnt = state.requests.filter((r) => r.status === 'open').length;
   const badge = $('tabReqBadge');
@@ -331,6 +334,7 @@ function getVisibleTabOrder() {
 }
 
 function switchTab(nextTab, pushHistory = true, dirHint = null) {
+  closeStatusPopover();
   if (!nextTab) return;
   if (state.activeTab === nextTab) {
     scrollMainToTop('smooth');
@@ -589,6 +593,9 @@ document.addEventListener('pointerdown', (e) => {
 });
 
 document.addEventListener('click', (e) => {
+  if (!e.target.closest('#ctStatusPopover, [data-status-popover]')) {
+    closeStatusPopover();
+  }
   const tabBtn = e.target.closest('[data-tab]');
   if (tabBtn) { switchTab(tabBtn.dataset.tab); return; }
 
@@ -620,6 +627,9 @@ document.addEventListener('click', (e) => {
   if (impBtn) {
     state.impersonateEmail = impBtn.dataset.impEmail || '';
     state.memberExpandOverrides = {};
+    state.myTasksMember = '';
+    state.myTasksStatusFilter = 'all';
+    closeStatusPopover();
     if (!$('impersonateModal')?.classList.contains('hidden')) {
       closeModal('impersonateModal');
     }
@@ -637,7 +647,7 @@ const onMainScroll = () => {
     el.classList.toggle('is-stuck', scrolled);
   });
 };
-getMainScrollEl()?.addEventListener('scroll', () => { onMainScroll(); hideHoverCard(); }, { passive: true });
+getMainScrollEl()?.addEventListener('scroll', () => { onMainScroll(); hideHoverCard(); closeStatusPopover(); }, { passive: true });
 $('impersonateChips')?.addEventListener('wheel', (e) => {
   if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
     e.currentTarget.scrollLeft += e.deltaY;
@@ -648,6 +658,10 @@ $('impersonateChips')?.addEventListener('wheel', (e) => {
 // 키보드 단축키 (ESC 모달 닫기, T 오늘, / 검색)
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
+    if (!$('ctStatusPopover')?.classList.contains('hidden')) {
+      closeStatusPopover();
+      return;
+    }
     const modals = Array.from(document.querySelectorAll('.modal-backdrop:not(.hidden)'));
     if (modals.length > 0) closeModal(modals[modals.length - 1].id);
     return;

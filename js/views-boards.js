@@ -1,5 +1,5 @@
 // MPMG MUSIC Creative Calendar v1 — js/views-boards.js
-import { $, ROLE_LABELS, TEAM_META, state } from './firebase-state.js?v=9';
+import { $, ROLE_LABELS, TEAM_META, state } from './firebase-state.js?v=10';
 import {
   canConfirmCreativeTask,
   canEditCreativeBoard,
@@ -21,7 +21,7 @@ import {
   getWeekDates,
   isAdminRole,
   showToast,
-} from './utils.js?v=9';
+} from './utils.js?v=10';
 import {
   ensureRoadmapYearInitialized,
   saveCreativeConfigPatch,
@@ -34,21 +34,23 @@ import {
   importRealDesignSheetData,
   parseCreativeSheetTsv,
   runLiveCreativeSheetSync,
-} from './data-sync.js?v=9';
+} from './data-sync.js?v=10';
 import {
   getCreativeBriefingData,
   getCreativeLeadEmails,
   getEmailByStaffName,
   sendCreativeInAppNotif,
-} from './notifications.js?v=9';
+} from './notifications.js?v=10';
 import {
+  applyTaskStatusChange,
   closeModal,
+  openStatusPopover,
   openModal,
   openQuickDayModal,
   openRequestModal,
   openTaskModal,
   showAppConfirm,
-} from './modals.js?v=9';
+} from './modals.js?v=10';
 
 // =========================================================
 // 탭 2: 내 작업 · 마감 관리
@@ -277,7 +279,7 @@ export function renderMyTasksTab() {
         </div>
         <div class="board-item-actions">
           ${canEdit
-            ? `<button type="button" class="ct-status-pill ${st.cls}" data-my-cycle-status="${esc(t.id)}" title="클릭하여 상태 전환">${esc(st.label)}</button>`
+            ? `<button type="button" class="ct-status-pill ${st.cls}" data-status-popover="${esc(t.id)}" title="클릭하여 상태 선택">${esc(st.label)} ▾</button><button type="button" class="ct-done-quick-btn ${t.status === 'done' ? 'is-done' : ''}" data-toggle-done-task="${esc(t.id)}" title="${t.status === 'done' ? '완료 해제' : '완료 처리'}" aria-label="완료 처리">✓</button>`
             : `<span class="ct-status-pill ${st.cls}">${esc(st.label)}</span>`}
         </div>
       </div>
@@ -372,7 +374,7 @@ export function renderRequestsTab() {
                 ${r.note ? `<span>· ${esc(r.note.slice(0, 50))}</span>` : ''}
               </div>
             </div>
-            <div class="board-item-actions" onclick="event.stopPropagation()">
+            <div class="board-item-actions">
               ${quickAssignHtml}
               ${r.status === 'assigned' && canEditCreativeBoard(user) ? `<button type="button" class="btn btn-sm btn-primary" data-done-req="${esc(r.id)}">완료</button>` : ''}
             </div>
@@ -393,6 +395,10 @@ export function renderRoadmapTab() {
   const canEdit = canManageCreativeTeam(user) || canEditCreativeBoard(user);
   $('roadmapYearLabel').textContent = `${year}년`;
 
+  if (!state.roadmapLoaded) {
+    $('roadmapWrap').innerHTML = '<div class="grouped-empty-state">연간 로드맵을 불러오는 중입니다...</div>';
+    return;
+  }
   const yearData = state.roadmapByYear?.[year];
   if (!yearData || !Array.isArray(yearData.rows) || yearData.rows.length === 0) {
     $('roadmapWrap').innerHTML = `
@@ -589,35 +595,21 @@ export function bindBoardsEvents(switchTabFn) {
     }
   });
 
-  // 내 작업 카드 클릭 & 상태 배지 원클릭 전환
+  // 내 작업 카드 클릭 · 상태 즉시 선택 팝오버 · 원탭 완료 체크
   $('myTasksBody')?.addEventListener('click', async (e) => {
-    const cycleBtn = e.target.closest('[data-my-cycle-status]');
-    if (cycleBtn) {
+    const popBtn = e.target.closest('[data-status-popover]');
+    if (popBtn) {
       e.stopPropagation();
-      const user = getEffectiveUser();
-      if (!canEditCreativeBoard(user)) return;
-      const tid = cycleBtn.dataset.myCycleStatus;
+      openStatusPopover(popBtn, popBtn.dataset.statusPopover);
+      return;
+    }
+    const doneBtn = e.target.closest('[data-toggle-done-task]');
+    if (doneBtn) {
+      e.stopPropagation();
+      const tid = doneBtn.dataset.toggleDoneTask;
       const task = state.tasks.find((x) => x.id === tid);
       if (!task) return;
-      const nextStatus = getNextTaskStatus(task.status);
-      await saveCreativeTask(tid, { status: nextStatus });
-      const stMeta = getStatusMeta(nextStatus);
-      showToast(`상태 변경: ${stMeta.label}`);
-      if (nextStatus === 'confirm' || nextStatus === 'revision') {
-        const actorEmail = user?.email?.toLowerCase() || '';
-        const targets = nextStatus === 'confirm'
-          ? getCreativeLeadEmails(actorEmail)
-          : [getEmailByStaffName(task.assignee, actorEmail)].filter(Boolean);
-        if (targets.length > 0) {
-          sendCreativeInAppNotif({
-            emails: targets,
-            title: nextStatus === 'confirm' ? '컨펌 대기 요청' : '수정 요청',
-            body: `[${task.category || ''}] ${task.text} (${user?.name || ''} 변경)`,
-            tag: `st-${nextStatus}-${task.id}`,
-            taskId: task.id,
-          });
-        }
-      }
+      await applyTaskStatusChange(tid, task.status === 'done' ? 'working' : 'done');
       return;
     }
     const card = e.target.closest('[data-open-task-card]');
@@ -716,6 +708,7 @@ export function bindBoardsEvents(switchTabFn) {
       showToast('요청업무를 완료 처리했습니다.');
       return;
     }
+    if (e.target.closest('.board-item-actions')) return;
     const openCard = e.target.closest('[data-open-req]');
     if (openCard) openRequestModal(openCard.dataset.openReq);
   });

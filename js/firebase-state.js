@@ -159,6 +159,15 @@ export const CREATIVE_TAGS = [
   '시안', '발주', '현장제작물', 'MD', '바이닐', '촬영', '편집', '색보정·CG', '티저', '릴스', '최종마감',
 ];
 
+export const QUICK_TASK_KEYWORDS = [
+  { text: '시안 공유', status: 'shared' },
+  { text: '디벨롭', status: 'working' },
+  { text: '컨펌 대기', status: 'confirm' },
+  { text: '발주', status: 'order' },
+  { text: '현장제작물', status: 'working' },
+  { text: '수정 반영', status: 'working' },
+];
+
 export const LEAVE_PRESETS = ['연차', '대체휴무', '오전반차', '오후반차', '오전반반차', '외근·촬영'];
 
 const todayKstInit = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -169,6 +178,7 @@ export const state = {
   staffList: [],
   staffLoaded: false,
   tasksLoaded: false,
+  roadmapLoaded: false,
   creativeConfig: {
     members: {}, // { [emailLower]: { isDesign: bool, isVideo: bool, isCreativeLead: bool } }
     notice: '*공지사항* 업무 셀 클릭으로 즉시 추가 · 상태 배지 클릭으로 원클릭 전환',
@@ -189,7 +199,7 @@ export const state = {
   activeTab: 'timeline',
   rangeMode: '2w', // '1w' | '2w' | '1m'
   viewDensity: 'compact', // 'compact' | 'detail'
-  mobileViewMode: 'project', // 'project' | 'day'
+  mobileViewMode: 'day', // 'day' | 'project'
   anchorDate: todayKstInit,
   mobileSelectedDate: todayKstInit,
   roadmapYear: Number(todayKstInit.slice(0, 4)) + (todayKstInit.slice(5, 7) === '12' ? 1 : 0),

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko" data-app-version="9">
+<html lang="ko" data-app-version="10">
 <head>
   <meta charset="UTF-8" />
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
@@ -31,10 +31,10 @@
   <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <title>MPMG MUSIC 크리에이티브 캘린더</title>
-  <link rel="stylesheet" href="./css/base.css?v=9" />
-  <link rel="stylesheet" href="./css/timeline.css?v=9" />
-  <link rel="stylesheet" href="./css/dark.css?v=9" />
-  <link rel="stylesheet" href="./css/common-shell.css?v=9" />
+  <link rel="stylesheet" href="./css/base.css?v=10" />
+  <link rel="stylesheet" href="./css/timeline.css?v=10" />
+  <link rel="stylesheet" href="./css/dark.css?v=10" />
+  <link rel="stylesheet" href="./css/common-shell.css?v=10" />
 </head>
 <body>
   <!-- 로그인 화면 -->
@@ -180,8 +180,8 @@
                   <button type="button" class="seg-btn" data-part-filter="video">영상</button>
                 </div>
                 <div class="seg-group mobile-view-seg" role="tablist" aria-label="모바일 보기 방식">
-                  <button type="button" class="seg-btn active" data-mobile-view="project">프로젝트별</button>
-                  <button type="button" class="seg-btn" data-mobile-view="day">일자별</button>
+                  <button type="button" class="seg-btn active" data-mobile-view="day">일자별</button>
+                  <button type="button" class="seg-btn" data-mobile-view="project">프로젝트별</button>
                 </div>
                 <button type="button" id="chipMyOnly" class="chip">내 작업만</button>
                 <button type="button" id="chipConfirmOnly" class="chip warn">컨펌 대기</button>
@@ -386,6 +386,7 @@
             <div class="field">
               <label for="tfText">업무 내용</label>
               <textarea id="tfText" class="textarea" rows="3" required placeholder="예: MD 티셔츠 디자인 2차 시안 공유 / 티저 컷편집"></textarea>
+              <div id="tfQuickKeywords" class="quick-kw-row" aria-label="자주 쓰는 업무 키워드"></div>
             </div>
             <div class="field">
               <label>진행 상태 (원클릭 전환)</label>
@@ -807,9 +808,11 @@
 
   <!-- 데스크톱 리치 플로팅 호버 프리뷰 카드 -->
   <div id="ctHoverCard" class="ct-hover-card hidden" role="tooltip" aria-hidden="true"></div>
+  <!-- [v10] 1-클릭 진행 상태 즉시 선택 팝오버 -->
+  <div id="ctStatusPopover" class="ct-status-popover hidden" role="menu" aria-label="진행 상태 즉시 선택"></div>
 
   <div id="toastBanner" class="toast-banner" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/app.js?v=9"></script>
+  <script type="module" src="./js/app.js?v=10"></script>
 </body>
 </html>

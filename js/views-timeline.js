@@ -1,5 +1,5 @@
 // MPMG MUSIC Creative Calendar v3 — js/views-timeline.js
-import { $, state } from './firebase-state.js?v=9';
+import { $, QUICK_TASK_KEYWORDS, state } from './firebase-state.js?v=10';
 import {
   buildTimelineColumns,
   canAccessCreativeWorkTabs,
@@ -18,18 +18,21 @@ import {
   getWeekDates,
   shiftDateStr,
   showToast,
-} from './utils.js?v=9';
-import { ensureCreativeTasksCoverDate, importRealDesignSheetData, saveCreativeTask } from './data-sync.js?v=9';
+} from './utils.js?v=10';
+import { ensureCreativeTasksCoverDate, importRealDesignSheetData, saveCreativeTask } from './data-sync.js?v=10';
 import {
   getCreativeLeadEmails,
   getEmailByStaffName,
   sendCreativeInAppNotif,
-} from './notifications.js?v=9';
+} from './notifications.js?v=10';
 import {
+  applyTaskStatusChange,
+  closeStatusPopover,
   openProjectModal,
+  openStatusPopover,
   openQuickDayModal,
   openTaskModal,
-} from './modals.js?v=9';
+} from './modals.js?v=10';
 
 let hoverTimer = 0;
 
@@ -172,7 +175,10 @@ function renderDetailTaskChipHtml(t, canEdit) {
          draggable="${canEdit ? 'true' : 'false'}"
          data-task-chip="${esc(t.id)}">
       <div class="ct-task-top">
-        <button type="button" class="ct-status-pill ${st.cls}" data-cycle-status="${esc(t.id)}" title="${canEdit ? '클릭하여 상태 변경' : ''}">${esc(st.label)}</button>
+        <div class="ct-task-top-left">
+          <button type="button" class="ct-status-pill ${st.cls}" ${canEdit ? `data-status-popover="${esc(t.id)}"` : ''} title="${canEdit ? '클릭하여 상태 선택' : ''}">${esc(st.label)}${canEdit ? ' ▾' : ''}</button>
+          ${canEdit ? `<button type="button" class="ct-done-quick-btn ${t.status === 'done' ? 'is-done' : ''}" data-toggle-done-task="${esc(t.id)}" title="${t.status === 'done' ? '완료 해제' : '완료 처리'}" aria-label="완료 처리">✓</button>` : ''}
+        </div>
         ${canEdit ? `
           <div class="ct-task-hover-tools">
             <button type="button" class="ct-mini-tool" data-shift-task="${esc(t.id)}" data-delta="-1" title="하루 앞으로">‹</button>
@@ -642,12 +648,26 @@ export function renderTimelineTab() {
     if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
   }
 
-  renderMobileTimeline(displayMembers, projects, tasks, canEdit, today);
+  renderMobileTimeline(displayMembers, projects, tasks, canEdit, today, user, tasksByProjId);
 }
 
-function renderMobileTimeline(displayMembers, projects, tasks, canEdit, today) {
+function inferQuickStatusFromText(rawText) {
+  const s = String(rawText || '');
+  if (/완료|수령완료/.test(s)) return 'done';
+  if (/발주|납품/.test(s)) return 'order';
+  if (/수정\s*요청/.test(s)) return 'revision';
+  if (/컨펌\s*대기|확인\s*필요/.test(s)) return 'confirm';
+  if (/시안\s*공유|공유/.test(s)) return 'shared';
+  return 'working';
+}
+
+function renderMobileTimeline(displayMembers, projects, tasks, canEdit, today, user, tasksByProjId) {
   const wrap = $('mobileTimelineWrap');
   if (!wrap) return;
+
+  const kwChipsHtml = (targetInputAttr) => QUICK_TASK_KEYWORDS.map(
+    (kw) => `<button type="button" class="quick-kw-chip" data-inline-kw="${esc(kw.text)}" data-kw-target="${esc(targetInputAttr)}">+ ${esc(kw.text)}</button>`
+  ).join('');
 
   if (state.mobileViewMode !== 'day') {
     if (projects.length === 0) {
@@ -655,24 +675,36 @@ function renderMobileTimeline(displayMembers, projects, tasks, canEdit, today) {
       return;
     }
 
-    const sortedProjects = projects.slice().sort((a, b) => {
-      const da = getProjectDeadlineAndProgress(a.id).dday;
-      const db = getProjectDeadlineAndProgress(b.id).dday;
-      const wa = da !== null && da <= 7 ? da : 999;
-      const wb = db !== null && db <= 7 ? db : 999;
-      if (wa !== wb) return wa - wb;
-      return (a.sortOrder || 0) - (b.sortOrder || 0);
-    });
+    const curWeekDates = getWeekDates(today);
+    const curWeekKey = curWeekDates[0];
+    const monToFri = curWeekDates.slice(0, 5);
+    const dowsShort = ['월', '화', '수', '목', '금'];
+    const hasActiveFilter = Boolean(state.searchQuery || state.confirmOnly || state.deadlineOnly || state.myOnly);
 
-    const curWeekKey = getWeekDates(today)[0];
+    // 프로젝트별 날짜 작업 맵 (미니 주간 바 렌더링용)
+    const projDayMap = new Map();
+    for (const t of tasks) {
+      const k = `${t.projectId}__${t.date}`;
+      let arr = projDayMap.get(k);
+      if (!arr) { arr = []; projDayMap.set(k, arr); }
+      arr.push(t);
+    }
+
+    // 미리 계산한 D-Day 맵으로 O(P log P) 정렬 최적화
+    const projMetaCache = new Map();
+    for (const p of projects) {
+      projMetaCache.set(p.id, getProjectDeadlineAndProgress(p.id, tasksByProjId));
+    }
+
     const renderProjCard = (proj) => {
       const theme = getCategoryTheme(proj.category);
-      const { total, done, pct, dday, activeStage, hasBottleneck } = getProjectDeadlineAndProgress(proj.id);
+      const { total, done, pct, dday, activeStage, hasBottleneck } = projMetaCache.get(proj.id) || getProjectDeadlineAndProgress(proj.id, tasksByProjId);
       const mStagePill = activeStage
         ? `<span class="ct-proj-stage ${activeStage.cls}">${esc(activeStage.label)}</span>`
         : '';
-      const pTasks = tasks
-        .filter((t) => t.projectId === proj.id)
+      const pTasks = (tasksByProjId ? (tasksByProjId.get(proj.id) || []) : tasks.filter((t) => t.projectId === proj.id))
+        .filter((t) => tasks.includes(t))
+        .slice()
         .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
 
       const todayOrRecent = pTasks.filter((t) => t.date === today || (t.date < today && t.status !== 'done')).slice(-2);
@@ -686,18 +718,53 @@ function renderMobileTimeline(displayMembers, projects, tasks, canEdit, today) {
         ddayPill = `<span class="badge ${urgent ? 'badge-danger' : 'badge-warn'}">${txt}</span>`;
       }
 
+      // 월~금 5칸 미니 주간 타임라인 바
+      const miniWeekHtml = `
+        <div class="m-po-mini-week" aria-label="이번 주 진행 흐름">
+          ${monToFri.map((ds, i) => {
+            const list = projDayMap.get(`${proj.id}__${ds}`) || [];
+            const hasDead = list.some((t) => t.isDeadline && t.status !== 'done');
+            const isT = ds === today;
+            const dots = list.slice(0, 3).map((t) => `<span class="m-mw-dot ${getStatusMeta(t.status).cls}"></span>`).join('');
+            const openId = (list.find((t) => t.status !== 'done') || list[0])?.id || '';
+            return `
+              <button type="button" class="m-mw-cell ${isT ? 'is-today' : ''} ${list.length > 0 ? 'has-items' : ''} ${hasDead ? 'is-deadline' : ''}"
+                ${openId ? `data-task-chip="${esc(openId)}"` : (canEdit ? `data-quick-open-new-task="${esc(proj.id)}__${esc(ds)}"` : '')}>
+                <span class="m-mw-dow">${dowsShort[i]}<em>${Number(ds.slice(8, 10))}</em></span>
+                <span class="m-mw-dots">${hasDead ? '<i class="m-mw-star">★</i>' : ''}${dots || '<span class="m-mw-empty"></span>'}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      `;
+
       const renderMiniRow = (t) => {
         const st = getStatusMeta(t.status);
         return `
-          <div class="m-po-task-item" data-task-chip="${esc(t.id)}">
+          <div class="m-po-task-item ${t.status === 'done' ? 'is-done' : ''}" data-task-chip="${esc(t.id)}">
             <div class="m-po-task-left">
               <span class="m-po-task-date">${esc(formatShortDate(t.date))}</span>
               <span class="m-po-task-txt">${t.isDeadline ? '★ ' : ''}${esc(t.text)}</span>
             </div>
-            <button type="button" class="ct-status-pill ${st.cls}" data-cycle-status="${esc(t.id)}">${esc(st.label)}</button>
+            <div class="m-po-task-actions">
+              <button type="button" class="ct-status-pill ${st.cls}" ${canEdit ? `data-status-popover="${esc(t.id)}"` : ''}>${esc(st.label)}${canEdit ? ' ▾' : ''}</button>
+              ${canEdit ? `<button type="button" class="ct-done-quick-btn ${t.status === 'done' ? 'is-done' : ''}" data-toggle-done-task="${esc(t.id)}" aria-label="완료 처리">✓</button>` : ''}
+            </div>
           </div>
         `;
       };
+
+      const quickAddHtml = canEdit
+        ? `
+          <form class="m-quick-add-form" data-m-quick-add-proj="${esc(proj.id)}" data-m-quick-add-date="${esc(today)}">
+            <div class="m-qa-input-row">
+              <input type="text" class="input m-qa-input" data-qa-input-key="proj_${esc(proj.id)}" placeholder="+ 오늘 업무 바로 입력..." autocomplete="off" />
+              <button type="submit" class="btn btn-primary btn-sm m-qa-submit">추가</button>
+            </div>
+            <div class="quick-kw-row">${kwChipsHtml(`proj_${proj.id}`)}</div>
+          </form>
+        `
+        : '';
 
       return `
         <div class="m-po-card ${hasBottleneck ? 'has-bottleneck' : ''}" style="--accent:${theme.accent};--row-bg:${theme.bg};">
@@ -708,16 +775,15 @@ function renderMobileTimeline(displayMembers, projects, tasks, canEdit, today) {
                 <span class="m-po-title">${esc(proj.title)}</span>
               </div>
               <div class="m-po-owner-line">
-                <span>${esc(proj.assignee)}</span>
-                <span class="ct-proj-part-tag ${proj.part === 'video' ? 'badge-video' : 'badge-design'}">${proj.part === 'video' ? '영상' : '디자인'}</span>
                 ${mStagePill}
                 ${ddayPill}
                 ${total > 0 ? `<span>완료 ${done}/${total} (${pct}%)</span>` : ''}
               </div>
             </div>
-            ${canEdit ? `<button type="button" class="ct-add-proj-mini" data-quick-open-new-task="${esc(proj.id)}__${esc(today)}">+ 작업</button>` : ''}
+            ${canEdit ? `<button type="button" class="ct-add-proj-mini" data-quick-open-new-task="${esc(proj.id)}__${esc(today)}">상세 +</button>` : ''}
           </div>
           <div class="m-po-progress-track"><div class="m-po-progress-fill" style="width:${pct}%"></div></div>
+          ${miniWeekHtml}
           <div class="m-po-body">
             ${todayOrRecent.length > 0 ? `
               <div>
@@ -733,34 +799,96 @@ function renderMobileTimeline(displayMembers, projects, tasks, canEdit, today) {
             ` : ''}
             ${todayOrRecent.length === 0 && upcoming.length === 0 ? '<div style="font-size:11.5px;color:var(--muted);">예정된 미완료 작업이 없습니다.</div>' : ''}
             ${weekNote ? `<div class="m-po-note"><div class="m-po-note-head">📌 제작물 · 주간 비고</div>${formatNoteChecklistHtml(weekNote)}</div>` : ''}
+            ${quickAddHtml}
           </div>
         </div>
       `;
     };
 
-    if (state.partFilter === 'all') {
-      const designProjs = sortedProjects.filter((p) => (p.part || 'design') === 'design');
-      const videoProjs = sortedProjects.filter((p) => p.part === 'video');
-      const secParts = [];
-      if (designProjs.length > 0) {
-        secParts.push(`
-          <div class="m-part-section-head is-design"><span>✦ 디자인 파트</span><small>${designProjs.length}개 프로젝트</small></div>
-          ${designProjs.map(renderProjCard).join('')}
+    const partSections = state.partFilter === 'all'
+      ? [
+          { key: 'design', label: '디자인 파트', icon: '✦', cls: 'is-design' },
+          { key: 'video', label: '영상 파트', icon: '▶', cls: 'is-video' },
+        ]
+      : [
+          state.partFilter === 'video'
+            ? { key: 'video', label: '영상 파트', icon: '▶', cls: 'is-video' }
+            : { key: 'design', label: '디자인 파트', icon: '✦', cls: 'is-design' },
+        ];
+
+    const mRenderedKeys = [];
+    let mExpandedCnt = 0;
+    const blocks = [];
+
+    for (const sec of partSections) {
+      const secProjs = projects.filter((p) => (p.part || 'design') === sec.key);
+      if (secProjs.length === 0) continue;
+
+      const secMembers = displayMembers.filter((m) => secProjs.some((p) => p.assignee === m.name));
+      if (secMembers.length === 0) continue;
+
+      if (state.partFilter === 'all') {
+        blocks.push(`<div class="m-part-section-head ${sec.cls}"><span>${sec.icon} ${sec.label}</span><small>${secProjs.length}개 프로젝트 · ${secMembers.length}명</small></div>`);
+      }
+
+      for (const m of secMembers) {
+        const mProjs = secProjs
+          .filter((p) => p.assignee === m.name)
+          .sort((a, b) => {
+            const da = projMetaCache.get(a.id)?.dday ?? null;
+            const db = projMetaCache.get(b.id)?.dday ?? null;
+            const wa = da !== null && da <= 7 ? da : 999;
+            const wb = db !== null && db <= 7 ? db : 999;
+            if (wa !== wb) return wa - wb;
+            return (a.sortOrder || 0) - (b.sortOrder || 0);
+          });
+        const mKey = `${sec.key}__${m.name}`;
+        const isOpen = isMemberRowExpanded(sec.key, m.name, user, hasActiveFilter);
+        const isMe = Boolean(user?.name && m.name === user.name);
+        mRenderedKeys.push(mKey);
+        if (isOpen) mExpandedCnt++;
+
+        const mProjIdSet = new Set(mProjs.map((p) => p.id));
+        const mOpenTasks = tasks.filter((t) => mProjIdSet.has(t.projectId) && t.status !== 'done');
+        const mConfirmCnt = mOpenTasks.filter((t) => t.status === 'confirm' || t.status === 'revision').length;
+        const mUrgentCnt = mOpenTasks.filter((t) => {
+          const d = getDdayDiff(t.dueDate || (t.isDeadline ? t.date : ''));
+          return d !== null && d <= 3;
+        }).length;
+
+        blocks.push(`
+          <div class="m-acc-group ${isOpen ? 'is-expanded' : 'is-collapsed'} ${isMe ? 'is-me' : ''}">
+            <button type="button" class="m-acc-head" data-toggle-member-row="${esc(mKey)}" aria-expanded="${isOpen ? 'true' : 'false'}">
+              <span class="m-acc-head-left">
+                <span class="ct-member-chevron" aria-hidden="true">${isOpen ? '▾' : '▸'}</span>
+                <strong class="m-acc-name">${esc(m.name)}</strong>
+                <span class="ct-member-stat-pill">${mProjs.length}개</span>
+                ${mConfirmCnt > 0 ? `<span class="ct-member-stat-pill is-warn">컨펌 ${mConfirmCnt}</span>` : ''}
+                ${mUrgentCnt > 0 ? `<span class="ct-member-stat-pill is-danger">마감 ${mUrgentCnt}</span>` : ''}
+              </span>
+              <span class="m-acc-hint">${isOpen ? '접기' : '펼치기'}</span>
+            </button>
+            ${isOpen ? `<div class="m-acc-body">${mProjs.map(renderProjCard).join('')}</div>` : ''}
+          </div>
         `);
       }
-      if (videoProjs.length > 0) {
-        secParts.push(`
-          <div class="m-part-section-head is-video"><span>▶ 영상 파트</span><small>${videoProjs.length}개 프로젝트</small></div>
-          ${videoProjs.map(renderProjCard).join('')}
-        `);
-      }
-      wrap.innerHTML = `<div class="m-proj-overview-list">${secParts.join('')}</div>`;
-    } else {
-      wrap.innerHTML = `<div class="m-proj-overview-list">${sortedProjects.map(renderProjCard).join('')}</div>`;
     }
+
+    const allOpenMob = mRenderedKeys.length > 0 && mExpandedCnt === mRenderedKeys.length;
+    const mobAccBar = mRenderedKeys.length > 1
+      ? `
+        <div class="m-acc-toolbar">
+          <span class="m-acc-toolbar-info">담당자 ${mRenderedKeys.length}명 중 ${mExpandedCnt}명 펼침</span>
+          <button type="button" class="chip m-acc-toggle-all" data-mob-toggle-all="${allOpenMob ? '0' : '1'}" data-visible-member-keys="${esc(mRenderedKeys.join('|'))}">${allOpenMob ? '모두 접기 ▴' : '모두 펼치기 ▾'}</button>
+        </div>
+      `
+      : '';
+
+    wrap.innerHTML = `${mobAccBar}<div class="m-proj-overview-list">${blocks.join('')}</div>`;
     return;
   }
 
+  // 모바일 일자별 집중 뷰 (기본 뷰)
   const selDate = state.mobileSelectedDate || today;
   const weekDates = getWeekDates(selDate);
   const dowsKr = ['일', '월', '화', '수', '목', '금', '토'];
@@ -799,6 +927,25 @@ function renderMobileTimeline(displayMembers, projects, tasks, canEdit, today) {
   const teamEv = state.teamEvents?.[selDate] || '';
   const teamBanner = teamEv ? `<div class="m-team-event-banner">팀일정 · ${esc(teamEv)}</div>` : '';
 
+  // 모바일 일자별 1줄 빠른 입력 바 (본인 프로젝트 우선 선택)
+  const myFirstProj = projects.find((p) => user?.name && p.assignee === user.name) || projects[0];
+  const dayQuickAddHtml = canEdit && projects.length > 0
+    ? `
+      <form class="m-day-quick-add" data-m-day-quick-add="${esc(selDate)}">
+        <div class="m-day-qa-top">
+          <select class="select m-day-qa-proj" data-day-qa-proj="1" aria-label="프로젝트 선택">
+            ${projects.map((p) => `<option value="${esc(p.id)}" ${myFirstProj && p.id === myFirstProj.id ? 'selected' : ''}>[${esc(p.assignee)}] ${esc(p.category)} · ${esc(p.title)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="m-qa-input-row">
+          <input type="text" class="input m-qa-input" data-qa-input-key="day_quick" placeholder="+ ${esc(formatShortDate(selDate))} 업무 바로 입력..." autocomplete="off" />
+          <button type="submit" class="btn btn-primary btn-sm m-qa-submit">추가</button>
+        </div>
+        <div class="quick-kw-row">${kwChipsHtml('day_quick')}</div>
+      </form>
+    `
+    : '';
+
   const dayPartSections = state.partFilter === 'all'
     ? [
         { key: 'design', label: '디자인 파트', icon: '✦', cls: 'is-design' },
@@ -829,7 +976,7 @@ function renderMobileTimeline(displayMembers, projects, tasks, canEdit, today) {
           <div class="m-proj-group">
             <div class="m-proj-group-head">
               <span class="ct-cat-badge" style="--accent:${theme.accent};--row-bg:${theme.bg};">${esc(p.category)} · ${esc(p.title)}</span>
-              ${canEdit ? `<button type="button" class="ct-add-proj-mini" data-quick-open-new-task="${esc(p.id)}__${esc(selDate)}">+ 작업</button>` : ''}
+              ${canEdit ? `<button type="button" class="ct-add-proj-mini" data-quick-open-new-task="${esc(p.id)}__${esc(selDate)}">+ 상세</button>` : ''}
             </div>
             ${pTasks.map((t) => renderDetailTaskChipHtml(t, canEdit)).join('')}
           </div>
@@ -861,6 +1008,7 @@ function renderMobileTimeline(displayMembers, projects, tasks, canEdit, today) {
   wrap.innerHTML = `
     ${stripHtml}
     ${teamBanner}
+    ${dayQuickAddHtml}
     ${memberCards.length > 0 ? memberCards.join('') : '<div class="grouped-empty-state">선택한 날짜에 등록된 작업이 없습니다.</div>'}
   `;
 }
@@ -905,7 +1053,7 @@ function formatHoverOneLine(raw) {
 
 function showCellHoverCard(cellEl, cellKey) {
   const card = $('ctHoverCard');
-  if (!card || window.innerWidth <= 960) return;
+  if (!card || window.innerWidth < 768) return;
   const [projId, dateStr] = cellKey.split('__');
   const proj = state.projects.find((p) => p.id === projId);
   if (!proj) return;
@@ -990,7 +1138,7 @@ function showCellHoverCard(cellEl, cellKey) {
 
 function showProjectHoverCard(el, projId) {
   const card = $('ctHoverCard');
-  if (!card || window.innerWidth <= 960) return;
+  if (!card || window.innerWidth < 768) return;
   const proj = state.projects.find((p) => p.id === projId);
   if (!proj) return;
   const today = getTodayKstStr();
@@ -1031,7 +1179,7 @@ function showProjectHoverCard(el, projId) {
 
 function showMemberDayHoverCard(el, rawKey) {
   const card = $('ctHoverCard');
-  if (!card || window.innerWidth <= 960 || !rawKey) return;
+  if (!card || window.innerWidth < 768 || !rawKey) return;
   const [partKey, memberName, dateStr] = rawKey.split('__');
   const dayTasks = state.tasks.filter(
     (t) => (t.part || 'design') === partKey && t.assignee === memberName && t.date === dateStr
@@ -1065,7 +1213,7 @@ function showMemberDayHoverCard(el, rawKey) {
 
 function showSimpleHoverCard(el, title, badgeText, bodyText, isNote = false) {
   const card = $('ctHoverCard');
-  if (!card || window.innerWidth <= 960 || !bodyText) return;
+  if (!card || window.innerWidth < 768 || !bodyText) return;
   card.style.setProperty('--hover-accent', isNote ? '#eab308' : '#29298c');
   card.innerHTML = `
     <div class="ct-hc-head">
@@ -1112,7 +1260,7 @@ export function bindTimelineEvents(switchTabFn) {
   if (!root) return;
 
   root.addEventListener('pointerover', (e) => {
-    if (window.innerWidth <= 960 || state.inlineCellKey || state.inlineTaskId) return;
+    if (window.innerWidth < 768 || state.inlineCellKey || state.inlineTaskId) return;
     const cell = e.target.closest('[data-hover-cell]');
     const projEl = e.target.closest('[data-hover-proj]');
     const noteEl = e.target.closest('[data-hover-note]');
@@ -1257,30 +1405,45 @@ export function bindTimelineEvents(switchTabFn) {
       return;
     }
 
-    const cycleBtn = t.closest('[data-cycle-status]');
-    if (cycleBtn && canEdit) {
+    const statusPopBtn = t.closest('[data-status-popover]');
+    if (statusPopBtn && canEdit) {
       e.stopPropagation();
-      const tid = cycleBtn.dataset.cycleStatus;
+      openStatusPopover(statusPopBtn, statusPopBtn.dataset.statusPopover);
+      return;
+    }
+
+    const doneQuickBtn = t.closest('[data-toggle-done-task]');
+    if (doneQuickBtn && canEdit) {
+      e.stopPropagation();
+      const tid = doneQuickBtn.dataset.toggleDoneTask;
       const task = state.tasks.find((x) => x.id === tid);
       if (!task) return;
-      const nextStatus = getNextTaskStatus(task.status);
-      await saveCreativeTask(tid, { status: nextStatus });
-      const stMeta = getStatusMeta(nextStatus);
-      showToast(`상태 변경: ${stMeta.label}`);
-      if (nextStatus === 'confirm' || nextStatus === 'revision') {
-        const actorEmail = user?.email?.toLowerCase() || '';
-        const targets = nextStatus === 'confirm'
-          ? getCreativeLeadEmails(actorEmail)
-          : [getEmailByStaffName(task.assignee, actorEmail)].filter(Boolean);
-        if (targets.length > 0) {
-          sendCreativeInAppNotif({
-            emails: targets,
-            title: nextStatus === 'confirm' ? '컨펌 대기 요청' : '수정 요청',
-            body: `[${task.category || ''}] ${task.text} (${user?.name || ''} 변경)`,
-            tag: `st-${nextStatus}-${task.id}`,
-            taskId: task.id,
-          });
-        }
+      await applyTaskStatusChange(tid, task.status === 'done' ? 'working' : 'done');
+      return;
+    }
+
+    const mobToggleAll = t.closest('[data-mob-toggle-all]');
+    if (mobToggleAll) {
+      const expand = mobToggleAll.dataset.mobToggleAll === '1';
+      const keys = String(mobToggleAll.dataset.visibleMemberKeys || '').split('|').filter(Boolean);
+      if (!state.memberExpandOverrides || typeof state.memberExpandOverrides !== 'object') {
+        state.memberExpandOverrides = {};
+      }
+      for (const k of keys) state.memberExpandOverrides[k] = expand;
+      renderTimelineTab();
+      return;
+    }
+
+    const kwBtn = t.closest('[data-inline-kw]');
+    if (kwBtn) {
+      e.stopPropagation();
+      const kw = kwBtn.dataset.inlineKw || '';
+      const key = kwBtn.dataset.kwTarget || '';
+      const inp = key ? root.querySelector(`[data-qa-input-key="${CSS.escape(key)}"]`) : null;
+      if (inp && kw) {
+        const cur = inp.value.trim();
+        inp.value = cur ? (cur.includes(kw) ? cur : `${cur} ${kw}`) : kw;
+        inp.focus();
       }
       return;
     }
@@ -1298,6 +1461,18 @@ export function bindTimelineEvents(switchTabFn) {
       const preferred = cellList.find((x) => x.status !== 'done') || cellList[0];
       if (preferred) openTaskModal(preferred.id);
       else if (canEdit) openTaskModal('', { projectId: pid, date: ds });
+      return;
+    }
+
+    // [v10] PC 상세 뷰: 빈 날짜 셀 아무 곳이나 1클릭 시 바로 인라인 타이핑 입력창 열기
+    const detailEmptyCell = t.closest('.ct-table:not(.is-compact) [data-drop-cell]');
+    if (detailEmptyCell && canEdit && !t.closest('.ct-task-chip, .ct-inline-input-wrap, button, textarea, input')) {
+      const ck = detailEmptyCell.dataset.dropCell;
+      if (ck && state.inlineCellKey !== ck) {
+        state.inlineTaskId = '';
+        state.inlineCellKey = ck;
+        renderTimelineTab();
+      }
       return;
     }
 
@@ -1327,8 +1502,8 @@ export function bindTimelineEvents(switchTabFn) {
         if (!state.memberExpandOverrides || typeof state.memberExpandOverrides !== 'object') {
           state.memberExpandOverrides = {};
         }
-        const rowEl = toggleMemCell.closest('.ct-member-row');
-        const currentlyExpanded = Boolean(rowEl?.classList.contains('is-expanded'));
+        const hostEl = toggleMemCell.closest('.ct-member-row, .m-acc-group');
+        const currentlyExpanded = Boolean(hostEl?.classList.contains('is-expanded'));
         state.memberExpandOverrides[key] = !currentlyExpanded;
         renderTimelineTab();
       }
@@ -1381,6 +1556,51 @@ export function bindTimelineEvents(switchTabFn) {
       return;
     }
 
+  });
+
+
+  // [v10] 모바일 1줄 빠른 입력 바(프로젝트 카드 & 일자별 뷰) 즉시 저장
+  root.addEventListener('submit', async (e) => {
+    const projForm = e.target.closest('[data-m-quick-add-proj]');
+    const dayForm = e.target.closest('[data-m-day-quick-add]');
+    if (!projForm && !dayForm) return;
+    e.preventDefault();
+    if (!canEditCreativeBoard(getEffectiveUser())) return;
+
+    const formEl = projForm || dayForm;
+    const inp = formEl.querySelector('.m-qa-input');
+    const text = String(inp?.value || '').trim();
+    if (!text) return;
+
+    const projId = projForm
+      ? projForm.dataset.mQuickAddProj
+      : (formEl.querySelector('[data-day-qa-proj]')?.value || '');
+    const dateStr = projForm
+      ? projForm.dataset.mQuickAddDate
+      : dayForm.dataset.mDayQuickAdd;
+    const proj = state.projects.find((p) => p.id === projId);
+    if (!proj || !dateStr) return;
+
+    const submitBtn = formEl.querySelector('button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
+    try {
+      await saveCreativeTask('', {
+        projectId: proj.id,
+        assignee: proj.assignee,
+        part: proj.part || 'design',
+        category: proj.category || '기타',
+        date: dateStr,
+        dueDate: '',
+        text,
+        status: inferQuickStatusFromText(text),
+        tags: [],
+        isDeadline: /최종\s*마감|발주|납품/.test(text),
+      });
+      if (inp) inp.value = '';
+      showToast('업무가 즉시 추가되었습니다.');
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
   });
 
   root.addEventListener('dblclick', (e) => {
@@ -1511,7 +1731,7 @@ export function bindTimelineEvents(switchTabFn) {
       }
     }, true);
 
-    panWrap.addEventListener('scroll', hideHoverCard, { passive: true });
+    panWrap.addEventListener('scroll', () => { hideHoverCard(); closeStatusPopover(); }, { passive: true });
     panWrap.addEventListener('wheel', (e) => {
       if (e.shiftKey && Math.abs(e.deltaY) > 0 && panWrap.scrollWidth > panWrap.clientWidth) {
         panWrap.scrollLeft += e.deltaY;
