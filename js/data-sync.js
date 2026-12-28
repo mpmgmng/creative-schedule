@@ -15,7 +15,7 @@ import {
   state,
   updateDoc,
   where,
-} from './firebase-state.js?v=11';
+} from './firebase-state.js?v=12';
 import {
   getCreativeMembers,
   canAccessCreativeWorkTabs,
@@ -25,8 +25,8 @@ import {
   getTodayKstStr,
   shiftDateStr,
   showToast,
-} from './utils.js?v=11';
-import { maybeTrigger10AmCreativeBriefing, startCreativeNotifListener, stopCreativeNotifListener } from './notifications.js?v=11';
+} from './utils.js?v=12';
+import { startCreativeNotifListener, stopCreativeNotifListener } from './notifications.js?v=12';
 
 let renderCallback = null;
 let renderFrame = 0;
@@ -106,7 +106,6 @@ export function subscribeCreativeTasksWindow(centerDate) {
   state.taskUnsub = onSnapshot(qTasks, (snap) => {
     state.tasks = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     state.tasksLoaded = true;
-    maybeTrigger10AmCreativeBriefing();
     scheduleRender();
   }, (err) => {
     console.warn('creative_tasks 구독 오류:', err?.message);

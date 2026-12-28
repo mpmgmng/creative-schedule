@@ -1,5 +1,5 @@
 // MPMG MUSIC Creative Calendar v1 — js/views-boards.js
-import { $, ROLE_LABELS, TEAM_META, state } from './firebase-state.js?v=11';
+import { $, ROLE_LABELS, TEAM_META, state } from './firebase-state.js?v=12';
 import {
   canConfirmCreativeTask,
   canEditCreativeBoard,
@@ -20,26 +20,26 @@ import {
   getWeekDates,
   isAdminRole,
   showToast,
-} from './utils.js?v=11';
+} from './utils.js?v=12';
 import {
   ensureRoadmapYearInitialized,
   saveCreativeConfigPatch,
   saveCreativeProject,
   saveCreativeRequest,
   saveCreativeTask,
-} from './data-sync.js?v=11';
+} from './data-sync.js?v=12';
 import {
   getCreativeBriefingData,
   getEmailByStaffName,
   sendCreativeInAppNotif,
-} from './notifications.js?v=11';
+} from './notifications.js?v=12';
 import {
   applyTaskStatusChange,
   openStatusPopover,
   openQuickDayModal,
   openRequestModal,
   openTaskModal,
-} from './modals.js?v=11';
+} from './modals.js?v=12';
 
 // =========================================================
 // 탭 2: 내 작업 · 마감 관리
